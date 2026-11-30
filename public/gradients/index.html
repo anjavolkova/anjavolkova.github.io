@@ -220,7 +220,10 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
         <button id="rotate" type="button" title="Swap width and height">Rotate</button>
         <select id="scale" aria-label="Export scale"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
       </div>
-      <button id="match-sel" type="button" hidden disabled style="margin-top:8px">Match selection size</button>
+      <div class="btns" style="margin-top:8px">
+        <button id="match-sel" type="button" hidden disabled>Match selection size</button>
+        <button id="load-layer" type="button" hidden>Edit this layer's design</button>
+      </div>
       <p id="sel-info" class="hint figma-only">Select a layer to fill it.</p>
 
       <h2 style="margin-top:18px">Export</h2>
@@ -233,6 +236,7 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
         <button id="ex-mp4" type="button" class="primary">MP4 loop</button>
         <button id="ex-webm" type="button">WebM loop</button>
       </div>
+      <p class="hint figma-only">In Figma, videos are recorded live as WebM while the loop plays once, so keep the plugin open until it finishes. Figma only allows video fills on paid plans, up to 100 MB.</p>
       <p class="hint">Stills use the frame shown. Videos run one full loop, so they repeat seamlessly. Double-click a slider to reset it.</p>
       <details class="group" style="margin-top:12px">
         <summary>Settings JSON</summary>

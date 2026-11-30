@@ -15,7 +15,19 @@
     return n;
   };
   const clone = o => JSON.parse(JSON.stringify(o));
-  const store = {
+  // Browser: localStorage. Figma: the plugin's clientStorage (localStorage is unavailable in plugin
+  // windows), mirrored in memory here and saved through the plugin a moment after each change.
+  const figData = {};
+  let figSaveTimer = null, figLoaded = false;
+  const store = IN_FIGMA ? {
+    get(k, d) { return k in figData ? clone(figData[k]) : d; },
+    set(k, v) {
+      figData[k] = clone(v);
+      if (!figLoaded) return;            // don't overwrite saved data before it has been read back
+      clearTimeout(figSaveTimer);
+      figSaveTimer = setTimeout(() => parent.postMessage({ pluginMessage: { type: 'storage-set', data: figData } }, '*'), 400);
+    },
+  } : {
     get(k, d) { try { const v = localStorage.getItem('backdrop:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('backdrop:' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   };
@@ -123,7 +135,7 @@
   $('#save-preset').addEventListener('click', () => {
     const name = ($('#preset-name').value || '').trim() || 'My look ' + (store.get('mine', []).length + 1);
     const list = store.get('mine', []); list.push(Object.assign(clone(state), { name })); store.set('mine', list);
-    $('#preset-name').value = ''; renderPresets(); toast('Saved “' + name + '” in this browser');
+    $('#preset-name').value = ''; renderPresets(); toast('Saved “' + name + '”' + (IN_FIGMA ? '' : ' in this browser'));
   });
 
   // ---------- randomize ----------
@@ -370,17 +382,21 @@
     // Real-time capture: plays the loop once while recording.
     const { w, h } = outSize();
     const fps = +$('#fps').value || 30;
-    const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const types = IN_FIGMA ? ['video/webm;codecs=vp8', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     const mime = types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
     if (!mime) throw new Error('This browser cannot record WebM.');
     const r = exporter();
     r.render(state, w, h, 0);
     const stream = exCanvas.captureStream(fps);
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(40e6, Math.round(w * h * fps * 0.2)) });
+    // Figma takes videos up to 100 MB: keep the bitrate under that for the loop length
+    const cap = IN_FIGMA ? Math.min(25e6, 0.8 * 100e6 * 8 / state.loop) : 40e6;
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(Math.min(cap, w * h * fps * 0.2)) });
     const parts = [];
     rec.ondataavailable = e => e.data.size && parts.push(e.data);
     const done = new Promise(res => { rec.onstop = res; });
+    const started = new Promise(res => { rec.onstart = res; });
     rec.start();
+    await started;
     const t0 = performance.now(), dur = state.loop * 1000;
     await new Promise(res => {
       const step = () => {
@@ -403,10 +419,14 @@
     try {
       const prog = p => { $('#busy-bar').style.width = Math.round(p * 100) + '%'; };
       let blob, ext;
-      if (fmt === 'mp4') {
-        if (!('VideoEncoder' in window) || !window.Mp4Muxer) throw new Error('MP4 needs WebCodecs (Chrome, Edge, Safari 16.4+, Firefox 130+). Try WebM.');
-        blob = await encodeMp4(prog); ext = 'mp4';
-      } else { blob = await encodeWebm(prog); ext = 'webm'; }
+      const canMp4 = 'VideoEncoder' in window && !!window.Mp4Muxer;
+      if (fmt === 'mp4' && canMp4) { blob = await encodeMp4(prog); ext = 'mp4'; }
+      else if (fmt === 'mp4' && !IN_FIGMA) throw new Error('MP4 needs WebCodecs (Chrome, Edge, Safari 16.4+, Firefox 130+). Try WebM.');
+      else {
+        // Figma's plugin window has no WebCodecs, so record the loop live as WebM (VP8)
+        if (IN_FIGMA) $('#busy-label').textContent = 'Recording the loop (' + state.loop + ' s)…';
+        blob = await encodeWebm(prog); ext = 'webm';
+      }
       if (IN_FIGMA) await sendToFigma('video', blob);
       else await saveFile(blob, slug() + '.' + ext);
     } catch (e) { toast(e.message || String(e)); }
@@ -437,21 +457,30 @@
     return blob.arrayBuffer().then(buf => {
       const { w, h } = outSize();
       const name = 'Backdrop · ' + (MODES.find(m => m.id === state.mode) || {}).name;
-      parent.postMessage({ pluginMessage: { type: kind, bytes: new Uint8Array(buf), width: w, height: h, name } }, '*');
+      const settings = Object.assign(clone(state), { _size: size });
+      parent.postMessage({ pluginMessage: { type: kind, bytes: new Uint8Array(buf), width: w, height: h, name, settings } }, '*');
       toast(kind === 'video' ? 'Sending video to Figma…' : 'Placing image in Figma…');
     });
   }
   if (IN_FIGMA) {
     document.documentElement.classList.add('in-figma');
     $('#ex-png').textContent = 'Place image';
-    $('#ex-mp4').textContent = 'Place video (MP4)';
+    $('#ex-mp4').textContent = 'Place video';
     $('#ex-jpg').hidden = true; $('#ex-webm').hidden = true;
     $('#match-sel').hidden = false;
     let sel = null;
     window.addEventListener('message', e => {
       const m = e.data && e.data.pluginMessage; if (!m) return;
-      if (m.type === 'selection') {
+      if (m.type === 'storage') {
+        Object.assign(figData, m.data || {});
+        figLoaded = true;
+        if (figData.state) { state = Object.assign(clone(DEFAULTS), figData.state); syncControls(); }
+        if (figData.mult) $('#scale').value = figData.mult;
+        if (figData.size) setSize(figData.size.w, figData.size.h); else draw();
+        renderPresets();
+      } else if (m.type === 'selection') {
         sel = m;
+        $('#load-layer').hidden = !m.design;
         $('#match-sel').disabled = !m.width;
         $('#sel-info').textContent = m.width ? 'Selected: ' + m.count + ' layer' + (m.count > 1 ? 's' : '') + ', ' + Math.round(m.width) + '×' + Math.round(m.height) + ' — exports fill it' : 'Nothing selected — exports land as a new frame';
       } else if (m.type === 'done') toast(m.message);
@@ -515,6 +544,15 @@
     $('#sw-filter').addEventListener('input', renderSwatches);
     $('#sw-refresh').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'refresh-swatches' } }, '*'));
 
+    $('#load-layer').addEventListener('click', () => {
+      if (!sel || !sel.design) return;
+      const d = sel.design, next = {};
+      for (const k of Object.keys(DEFAULTS)) if (k in d) next[k] = d[k];
+      change(s => Object.assign(s, next)); syncControls();
+      if (d._size && d._size.w) setSize(d._size.w, d._size.h);
+      toast('Loaded the design from “' + (sel.name || 'layer') + '”');
+    });
+    parent.postMessage({ pluginMessage: { type: 'ready' } }, '*');
     $('#match-sel').addEventListener('click', () => { if (sel && sel.width) setSize(sel.width, sel.height); });
   }
 
