@@ -48,7 +48,9 @@ button[aria-pressed=true]{background:var(--ink);color:var(--accent-ink);border-c
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 button.primary:hover:not(:disabled){background:#a399ff}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.seg.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.seg.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+#variant{flex:1}
+.off{opacity:.45}
 .seg button{padding:0 4px}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 #presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -115,7 +117,7 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 }
 @media (max-width:520px){
   #presets{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .seg.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .seg.five{grid-template-columns:repeat(3,minmax(0,1fr))}
   .top .hide-sm{display:none}
   .top button{padding:0 10px}
 }
@@ -162,7 +164,8 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 
     <section>
       <h2>Pattern</h2>
-      <div id="modes" class="seg six"></div>
+      <div id="modes" class="seg five"></div>
+      <div id="variant-row" class="dims" hidden><label id="variant-label" for="variant">Variant</label><select id="variant"></select></div>
     </section>
 
     <section>
@@ -174,12 +177,13 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
         <button id="reverse" type="button">Reverse</button>
         <button id="new-palette" type="button">New palette</button>
       </div>
-      <div class="bgrow">
+      <div class="bgrow" id="bg-row">
         <input id="bg" type="color" aria-label="Background color">
         <label for="bg" class="muted">Background</label>
         <span class="sp" style="flex:1"></span>
         <button id="reseed" type="button" title="New random layout, same settings">Reseed</button>
       </div>
+      <p id="bg-note" class="hint" hidden>This pattern fills the whole frame, so the background color is not used.</p>
     </section>
 
     <section id="sliders"></section>

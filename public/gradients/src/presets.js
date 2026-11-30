@@ -1,7 +1,7 @@
 /* Built-in looks. Each is a partial state merged over GradientLab.DEFAULTS. */
 (function (global) {
   global.GradientPresets = [
-    { name: 'Indigo bars', mode: 'bars', count: 9, thick: 1, shape: 0.6, variation: 0.7, soft: 0.55, colorMix: 0.15,
+    { name: 'Indigo bars', mode: 'bars', count: 9, thick: 1, shape: 0.35, aux: 1, variant: 0, variation: 0.7, soft: 0.4, colorMix: 0.15,
       glow: 0.3, grain: 0.08, colors: ['#ffb3c7', '#8a7dff', '#2d40ff', '#0b1280'], seed: 7 },
     { name: 'Ember stripes', mode: 'stripes', count: 11, thick: 0.45, shape: 0.6, soft: 0.08, variation: 0.3, colorMix: 0,
       grain: 0.1, vignette: 0.35, colors: ['#1a0500', '#a8320a', '#ff6a1f', '#ffb26b'], seed: 3 },
@@ -15,7 +15,7 @@
       colors: ['#3a2a00', '#e5d23a', '#f7ec7a', '#e2b98a'], seed: 9 },
     { name: 'Orchid halo', mode: 'halo', count: 9, shape: 0.6, variation: 0, soft: 0.12, colorMix: 0, glow: 0.4,
       colors: ['#ff4fa8', '#c24dff', '#8a6bff', '#2a1a6b'], seed: 2 },
-    { name: 'Spectrum bars', mode: 'bars', count: 14, thick: 0.55, shape: 0.9, variation: 0.8, soft: 0.6, colorMix: 0.8,
+    { name: 'Spectrum bars', mode: 'bars', count: 14, thick: 0.55, shape: 0.1, aux: 1, variant: 0, variation: 0.8, soft: 0.6, colorMix: 0.8,
       colors: ['#f6e64a', '#6fd36f', '#2bb6a6', '#0b1a1a'], seed: 15 },
     { name: 'Aurora mesh', mode: 'mesh', count: 4, shape: 0.5, variation: 0.5, soft: 0.6, warp: 0.3, colorMix: 0, grain: 0.05,
       colors: ['#050816', '#3b2bff', '#ff5fa2', '#ffd07a'], seed: 5 },
@@ -25,5 +25,17 @@
       colors: ['#ffcf9e', '#ff6f61', '#a3195b', '#2a0a2e'], seed: 8 },
     { name: 'Glass halo', mode: 'halo', count: 24, shape: 0.35, variation: 0.35, soft: 0.6, colorMix: 1, warp: 0.15,
       cx: -0.4, cy: -0.3, colors: ['#e9f3ff', '#86b6ff', '#3a4fd8', '#060a2a'], seed: 6 },
+    { name: 'Sunset beam', mode: 'beam', thick: 0.45, shape: 0.25, aux: 0.5, variation: 0.6, soft: 0.6, angle: 0, grain: 0.07,
+      colors: ['#14010a', '#7a0f2e', '#e2365b', '#ffb3a7', '#fff4ec'], seed: 3 },
+    { name: 'Deep flow', mode: 'flow', count: 5, thick: 0.4, shape: 0.3, variation: 0.7, soft: 0.6, angle: 20, warp: 0.15, grain: 0.05,
+      colors: ['#0b1d4d', '#3a6fd8', '#a9c8ff', '#152a6b', '#5b8cff'], seed: 8 },
+    { name: 'Rose curtains', mode: 'curtains', count: 14, thick: 0.5, shape: 0.6, aux: 0.7, variation: 0.6, soft: 0.5, variant: 0, grain: 0.05,
+      colors: ['#5a0f3a', '#b3265f', '#e8508a', '#ffc2d6', '#fff6f2'], seed: 6 },
+    { name: 'Ember arcs', mode: 'curtains', count: 10, thick: 0.35, shape: 0.8, aux: 0.5, variation: 0.5, soft: 0.6, variant: 1, grain: 0.06,
+      colors: ['#0a0200', '#4a1200', '#d9480f', '#ffb056', '#fff1d6'], seed: 2 },
+    { name: 'Fluted ember', mode: 'fluted', count: 30, rib: 0.6, aux: 0.5, shape: 0.55, thick: 0.35, variation: 0.4, soft: 0.4, variant: 0, grain: 0.04,
+      colors: ['#020814', '#0b2a5c', '#2f6fd6', '#ff3d5a', '#ffe0e6'], seed: 4 },
+    { name: 'Fluted mint', mode: 'fluted', count: 18, rib: 0.8, aux: 0.8, shape: 0.9, thick: 0.25, variation: 0.7, soft: 0.2, variant: 1, grain: 0.05,
+      colors: ['#00100c', '#063f33', '#1fbf8f', '#c8ffe9'], seed: 10 },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

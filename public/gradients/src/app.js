@@ -148,7 +148,12 @@
       s.count = Math.round(rnd(3, 18)); s.thick = rnd(0.4, 1); s.shape = rnd(0.1, 0.9); s.variation = rnd(0.3, 0.95);
       s.soft = rnd(0.05, 0.8); s.colorMix = rnd(0, 1); s.angle = Math.random() < 0.6 ? 0 : Math.round(rnd(0, 360));
       s.warp = Math.random() < 0.6 ? 0 : rnd(0.05, 0.4); s.seed = Math.round(rnd(1, 99)); s.colors = randomPalette();
-      s.cx = 0; s.cy = 0; s.scale = 1; s.colorShift = 0;
+      s.cx = 0; s.cy = 0; s.scale = 1; s.colorShift = 0; s.aux = rnd(0.3, 1); s.rib = Math.random() < 0.5 ? 0 : rnd(0.2, 0.8);
+      const m = MODES.find(x => x.id === s.mode);
+      s.variant = m.variants ? Math.floor(Math.random() * m.variants.options.length) : 0;
+      if (s.mode === 'bars') { s.shape = rnd(0, 0.5); s.aux = rnd(0.7, 1); }
+      if (s.mode === 'flow') s.count = Math.round(rnd(3, 7));
+      if (s.mode === 'fluted') s.count = Math.round(rnd(12, 40));
     });
     syncControls();
   });
@@ -157,8 +162,13 @@
   // ---------- mode ----------
   const modeBox = $('#modes');
   MODES.forEach(m => {
-    modeBox.append(el('button', { type: 'button', 'data-mode': m.id, text: m.name, onclick: () => { change(s => { s.mode = m.id; }); syncControls(); } }));
+    modeBox.append(el('button', { type: 'button', 'data-mode': m.id, text: m.name, onclick: () => {
+      if (state.mode === m.id) return;
+      change(s => { s.mode = m.id; Object.assign(s, clone(m.defaults || {})); }); syncControls();
+    } }));
   });
+
+  $('#variant').addEventListener('change', e => { change(s => { s.variant = +e.target.value; }); });
 
   // ---------- colours ----------
   function renderColors() {
@@ -191,7 +201,7 @@
   const groups = {};
   PARAMS.forEach(p => {
     if (!groups[p.group]) {
-      const det = el('details', { class: 'group' }); if (p.group !== 'Finish') det.open = true;
+      const det = el('details', { class: 'group' }); det.open = true;
       det.append(el('summary', { text: p.group }));
       groups[p.group] = det; $('#sliders').append(det);
     }
@@ -218,9 +228,22 @@
   function syncControls() {
     for (const [k, { range, num, lab, p }] of Object.entries(sliders)) {
       range.value = state[k]; num.value = +(+state[k]).toFixed(3); paintRange(range);
-      if (k === 'shape') lab.textContent = (MODES.find(m => m.id === state.mode) || MODES[0]).shape;
+      const mode = MODES.find(m => m.id === state.mode) || MODES[0];
+      lab.textContent = (mode.labels && mode.labels[k]) || p.label;
+      range.closest('.row').hidden = !!(mode.hide && mode.hide.includes(k));
     }
     modeBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+    const md = MODES.find(m => m.id === state.mode) || MODES[0];
+    const vr = $('#variant-row'), vs = $('#variant');
+    vr.hidden = !md.variants;
+    if (md.variants) {
+      $('#variant-label').textContent = md.variants.label;
+      vs.textContent = '';
+      md.variants.options.forEach((o, i) => vs.append(el('option', { value: i, text: o })));
+      vs.value = String(Math.min(state.variant | 0, md.variants.options.length - 1));
+    }
+    $('#bg-row').classList.toggle('off', !md.usesBg);
+    $('#bg-note').hidden = !!md.usesBg;
     renderColors();
     $('#play').textContent = playing ? 'Pause' : 'Play';
   }

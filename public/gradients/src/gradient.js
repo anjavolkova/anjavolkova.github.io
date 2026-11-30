@@ -3,34 +3,80 @@
 (function (global) {
   'use strict';
 
+  // Every mode shares the same generic parameters; each mode renames the ones it uses
+  // (`labels`), hides the rest (`hide`), may offer a `variants` dropdown, and brings
+  // `defaults` that are applied when you switch to it (colours and finish stay).
+  const ALL_SHAPE = ['count', 'thick', 'shape', 'aux', 'rib', 'variation', 'cx', 'cy', 'colorMix'];
+  const hideExcept = keep => ALL_SHAPE.filter(k => !keep.includes(k));
   const MODES = [
-    { id: 'bars',    name: 'Bars',    shape: 'Height spread' },
-    { id: 'stripes', name: 'Stripes', shape: 'Fade' },
-    { id: 'rings',   name: 'Rings',   shape: 'Inner radius' },
-    { id: 'burst',   name: 'Burst',   shape: 'Inner radius' },
-    { id: 'mesh',    name: 'Mesh',    shape: 'Blob size' },
-    { id: 'halo',    name: 'Halo',    shape: 'Falloff' },
+    { id: 'bars', name: 'Bars', usesBg: true,
+      labels: { count: 'Bars', thick: 'Bar width (1 = no gaps)', shape: 'Shortest bar', aux: 'Tallest bar', variation: 'Randomness', rib: 'Ribbing', soft: 'Fade length', colorMix: 'Color across bars' },
+      hide: hideExcept(['count', 'thick', 'shape', 'aux', 'rib', 'variation', 'colorMix']),
+      variants: { label: 'Height pattern', options: ['Random', 'Rising', 'Falling', 'Peak', 'Valley', 'Wave'] },
+      defaults: { count: 9, thick: 1, shape: 0.35, aux: 1, rib: 0, variation: 0.7, soft: 0.5, colorMix: 0.15, variant: 0, angle: 0 } },
+    { id: 'stripes', name: 'Stripes', usesBg: true,
+      labels: { count: 'Stripes', thick: 'Stripe width', shape: 'Fade', variation: 'Color jitter', soft: 'Edge softness', colorMix: 'Color per stripe' },
+      hide: hideExcept(['count', 'thick', 'shape', 'variation', 'colorMix']),
+      defaults: { count: 11, thick: 0.45, shape: 0.6, variation: 0.3, soft: 0.08, colorMix: 0, angle: 0 } },
+    { id: 'rings', name: 'Rings', usesBg: true,
+      labels: { count: 'Rings', thick: 'Ring width', shape: 'Inner radius', variation: 'Gaps', soft: 'Tail fade', colorMix: 'Color along arc' },
+      hide: hideExcept(['count', 'thick', 'shape', 'variation', 'cx', 'cy', 'colorMix']),
+      defaults: { count: 6, thick: 0.82, shape: 0.55, variation: 0.75, soft: 0.65, colorMix: 0.85, angle: 0 } },
+    { id: 'burst', name: 'Burst', usesBg: true,
+      labels: { count: 'Segments', thick: 'Segment width', shape: 'Inner radius', variation: 'Length spread', soft: 'Edge softness', colorMix: 'Color per segment' },
+      hide: hideExcept(['count', 'thick', 'shape', 'variation', 'cx', 'cy', 'colorMix']),
+      defaults: { count: 18, thick: 0.78, shape: 0.25, variation: 0.85, soft: 0.1, colorMix: 0.75, angle: 0 } },
+    { id: 'mesh', name: 'Mesh',
+      labels: { shape: 'Blob size', variation: 'Turbulence', soft: 'Softness', colorMix: 'Banding' },
+      hide: hideExcept(['shape', 'variation', 'cx', 'cy', 'colorMix']),
+      defaults: { shape: 0.5, variation: 0.5, soft: 0.6, colorMix: 0, count: 8 } },
+    { id: 'halo', name: 'Halo',
+      labels: { count: 'Steps', shape: 'Falloff', variation: 'Stretch', soft: 'Smooth steps', colorMix: 'Invert' },
+      hide: hideExcept(['count', 'shape', 'variation', 'cx', 'cy', 'colorMix']),
+      defaults: { count: 9, shape: 0.6, variation: 0, soft: 0.12, colorMix: 0, angle: 0 } },
+    { id: 'beam', name: 'Beam',
+      labels: { thick: 'Beam width', shape: 'Curve', aux: 'Hot spot', variation: 'Streaks', soft: 'Softness', angle: 'Angle', cx: 'Position X', cy: 'Position Y' },
+      hide: hideExcept(['thick', 'shape', 'aux', 'variation', 'cx', 'cy']),
+      defaults: { thick: 0.45, shape: 0.25, aux: 0.5, variation: 0.6, soft: 0.6, angle: 0, cx: 0, cy: 0 } },
+    { id: 'flow', name: 'Flow',
+      labels: { count: 'Color points', thick: 'Stretch', shape: 'Silk folds', variation: 'Spread', soft: 'Softness', angle: 'Flow angle' },
+      hide: hideExcept(['count', 'thick', 'shape', 'variation']),
+      defaults: { count: 5, thick: 0.4, shape: 0.3, variation: 0.7, soft: 0.6, angle: 20, warp: 0.15 } },
+    { id: 'curtains', name: 'Curtains',
+      labels: { count: 'Rays', thick: 'Ray width', shape: 'Ray length', aux: 'Base glow', variation: 'Ray brightness spread', soft: 'Softness', angle: 'Light from (angle)' },
+      hide: hideExcept(['count', 'thick', 'shape', 'aux', 'variation']),
+      variants: { label: 'Style', options: ['Columns', 'Arcs'] },
+      defaults: { count: 14, thick: 0.5, shape: 0.6, aux: 0.7, variation: 0.6, soft: 0.5, angle: 0, variant: 0 } },
+    { id: 'fluted', name: 'Fluted',
+      labels: { count: 'Ribs', rib: 'Refraction', aux: 'Dispersion', shape: 'Glow height', thick: 'Plume width', variation: 'Side lobes', soft: 'Rib edge softness' },
+      hide: hideExcept(['count', 'rib', 'aux', 'shape', 'thick', 'variation']),
+      variants: { label: 'Glow from', options: ['Bottom', 'Center'] },
+      defaults: { count: 28, rib: 0.6, aux: 0.5, shape: 0.55, thick: 0.35, variation: 0.4, soft: 0.4, angle: 0, variant: 0 } },
   ];
 
-  // Slider definitions. `shape` label changes per mode (see MODES).
+  // Generic slider definitions; labels are overridden per mode.
   const PARAMS = [
     { key: 'count',     label: 'Count',            min: 1,    max: 40,  step: 1,     group: 'Shape' },
-    { key: 'thick',     label: 'Fill',             min: 0.05, max: 1,   step: 0.01,  group: 'Shape' },
+    { key: 'thick',     label: 'Width',            min: 0.05, max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'shape',     label: 'Shape',            min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
+    { key: 'aux',       label: 'Extra',            min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
+    { key: 'rib',       label: 'Ribs',             min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
+    { key: 'variation', label: 'Randomness',       min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
+    { key: 'soft',      label: 'Softness',         min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'scale',     label: 'Scale',            min: 0.3,  max: 3,   step: 0.01,  group: 'Shape' },
     { key: 'angle',     label: 'Angle',            min: 0,    max: 360, step: 1,     group: 'Shape' },
     { key: 'cx',        label: 'Center X',         min: -1,   max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'cy',        label: 'Center Y',         min: -1,   max: 1,   step: 0.01,  group: 'Shape' },
-    { key: 'variation', label: 'Randomness',       min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
-    { key: 'soft',      label: 'Softness',         min: 0,    max: 1,   step: 0.01,  group: 'Color' },
     { key: 'colorMix',  label: 'Color direction',  min: 0,    max: 1,   step: 0.01,  group: 'Color' },
     { key: 'colorShift',label: 'Color offset',     min: -1,   max: 1,   step: 0.01,  group: 'Color' },
+    { key: 'grain',     label: 'Amount',           min: 0,    max: 0.4, step: 0.005, group: 'Grain' },
+    { key: 'grainSize', label: 'Size (px)',        min: 1,    max: 6,   step: 0.5,   group: 'Grain' },
+    { key: 'grainColor',label: 'Color noise',      min: 0,    max: 1,   step: 0.01,  group: 'Grain' },
     { key: 'cycles',    label: 'Speed (cycles per loop)', min: 0, max: 6, step: 1,   group: 'Motion' },
     { key: 'loop',      label: 'Loop length (s)',  min: 2,    max: 30,  step: 0.5,   group: 'Motion' },
     { key: 'warp',      label: 'Warp',             min: 0,    max: 1,   step: 0.01,  group: 'Motion' },
     { key: 'warpScale', label: 'Warp scale',       min: 0.2,  max: 6,   step: 0.01,  group: 'Motion' },
     { key: 'glow',      label: 'Glow',             min: 0,    max: 1,   step: 0.01,  group: 'Finish' },
-    { key: 'grain',     label: 'Grain',            min: 0,    max: 0.3, step: 0.005, group: 'Finish' },
     { key: 'vignette',  label: 'Vignette',         min: 0,    max: 1,   step: 0.01,  group: 'Finish' },
     { key: 'bright',    label: 'Brightness',       min: 0.3,  max: 2,   step: 0.01,  group: 'Finish' },
     { key: 'contrast',  label: 'Contrast',         min: 0.5,  max: 2,   step: 0.01,  group: 'Finish' },
@@ -38,9 +84,9 @@
   ];
 
   const DEFAULTS = {
-    mode: 'bars', count: 9, thick: 1, shape: 0.5, scale: 1, angle: 0, cx: 0, cy: 0,
-    variation: 0.6, soft: 0.5, colorMix: 0.5, colorShift: 0, cycles: 1, loop: 8,
-    warp: 0, warpScale: 1.5, glow: 0.2, grain: 0.06, vignette: 0.2, bright: 1, contrast: 1, sat: 1,
+    mode: 'bars', variant: 0, count: 9, thick: 1, shape: 0.35, aux: 1, rib: 0, scale: 1, angle: 0, cx: 0, cy: 0,
+    variation: 0.7, soft: 0.5, colorMix: 0.15, colorShift: 0, cycles: 1, loop: 8,
+    warp: 0, warpScale: 1.5, glow: 0.2, grain: 0.06, grainSize: 1, grainColor: 0, vignette: 0.2, bright: 1, contrast: 1, sat: 1,
     seed: 7, bg: '#000000', colors: ['#f6a6c8', '#7b8cff', '#2b3cff', '#0a0f6b'],
   };
 
@@ -55,6 +101,7 @@ uniform vec3 uCols[8]; uniform int uNCols; uniform vec3 uBg;
 uniform float uCount, uThick, uShape, uScale, uAngle, uVar, uSoft, uMix, uShift;
 uniform float uCycles, uWarp, uWarpScale, uGlow, uGrain, uVig, uBright, uContrast, uSat, uSeed;
 uniform vec2 uCenter;
+uniform float uAux, uRib, uGrainSize, uGrainColor; uniform int uVariant;
 const float TAU = 6.28318530718;
 
 float h11(float n){ return fract(sin(n*127.1 + uSeed*311.7)*43758.5453); }
@@ -111,22 +158,32 @@ void main(){
   float soft = uSoft;
   float ph = uPhase*uCycles;
 
-  if (uMode == 0) { // BARS — vertical columns, each a vertical palette run fading to dark
+  if (uMode == 0) { // BARS: columns, each a vertical palette run fading out at its own height
     vec2 r = rot(radians(uAngle)) * q / uScale;
     float N = uCount;
-    float x = (r.x + .5*uRes.x/mn/uScale) * N / (uRes.x/mn/uScale);
+    float spanX = uRes.x/mn/uScale;
+    float x = (r.x + .5*spanX) * N / spanX;
     float i = floor(x), u = fract(x);
     float rnd = h11(i), rnd2 = h11(i+41.);
     float y = r.y*uScale/(uRes.y/mn) + .5;                       // 0 bottom .. 1 top
-    float k = floor(rnd2*2.)+1.;
-    float top = mix(1., mix(.35, 1., rnd), uShape*uVar*2.) + .12*uVar*sin(TAU*(ph*k + rnd));
-    float s = max(soft*.8, .01);
+    float c01 = (i + .5)/N;
+    float prof = rnd;                                             // 0 random
+    if (uVariant == 1) prof = c01;                                // rising
+    else if (uVariant == 2) prof = 1. - c01;                      // falling
+    else if (uVariant == 3) prof = 1. - abs(2.*c01 - 1.);         // peak
+    else if (uVariant == 4) prof = abs(2.*c01 - 1.);              // valley
+    else if (uVariant == 5) prof = .5 + .5*sin(TAU*c01*1.5);      // wave
+    float h01 = uVariant == 0 ? mix(1., rnd, uVar) : clamp(prof + (rnd - .5)*uVar, 0., 1.);
+    float k = floor(rnd2*2.) + 1.;
+    float top = mix(uShape, uAux, h01) + .06*sin(TAU*(ph*k + rnd))*step(.001, uCycles);
+    float s = max(soft*.8, .005);
     a = 1. - smoothstep(top - s, top, y);
-    float w = max(uThick, .02);
-    a *= aa(abs(u - w*.5) - w*.5, px*N*2.);
-    t = mix(y/max(top,.05), (i+.5)/N, uMix*.6) + uShift + (rnd-.5)*uVar*.15;
-    float edge = mix(.72, 1., smoothstep(0., 1., u/w));            // ribbed column shading
-    col = pal(t) * edge;
+    if (uThick < .999) {                                          // gaps only when Bar width < 1
+      float w = max(uThick, .02);
+      a *= aa(abs(u - .5) - w*.5, px*N*1.5/max(spanX, .01));
+    }
+    t = mix(y/max(top, .05), c01, uMix*.6) + uShift;
+    col = pal(t) * mix(1., .55 + .45*sin(3.14159*u), uRib);       // fluted shading, 0 = flat
   }
   else if (uMode == 1) { // STRIPES — diagonal bands over a palette sweep
     vec2 r = rot(radians(uAngle + 45.)) * q / uScale;
@@ -193,6 +250,92 @@ void main(){
     a = 1.;
     col = pal(t);
   }
+  else if (uMode == 6) { // BEAM: a soft sheet of light with long streaks and a hot spot
+    vec2 r = rot(radians(uAngle - 20.)) * q / uScale;
+    float d = r.y - uShape*1.2*r.x*r.x;
+    float w = mix(.04, .7, uThick);
+    float beam = exp(-pow(abs(d)/w, mix(3., 1.2, soft)) * 2.);
+    vec2 o = loopOff(.7, uCycles);
+    float streak = fbm(vec2(r.x*.35 + o.x, d/w*6. + o.y));
+    beam *= 1. + uVar*1.6*(streak - .5)*2.;
+    float hot = uAux*1.4*exp(-(r.x*r.x)*4. - (d/w)*(d/w)*3.);
+    float v = max(beam, 0.)*.9 + hot;
+    t = 1. - exp(-v*1.8) + uShift;
+    a = 1.; col = pal(t);
+  }
+  else if (uMode == 7) { // FLOW: colour points blended like a mesh gradient, with silk folds
+    vec2 r = rot(radians(uAngle)) * q / uScale;
+    r.x /= mix(1., 3., uThick);
+    vec2 ext = .5*uRes/mn;
+    int n = int(clamp(uCount, 2., 8.));
+    vec3 acc = vec3(0.); float ws = 0.;
+    float pw = mix(4., 1.1, soft);
+    for (int k = 0; k < 8; k++) {
+      if (k >= n) break;
+      float fk = float(k);
+      vec2 base = (vec2(h11(fk*3.1), h11(fk*7.7)) - .5) * ext * 2. * mix(.4, 1.2, uVar);
+      float dir = h11(fk + 2.) > .5 ? 1. : -1.;
+      base += .18*vec2(cos(TAU*(ph*dir + h11(fk))), sin(TAU*(ph*dir + h11(fk+5.))));
+      vec2 dd = r - vec2(base.x/mix(1., 3., uThick), base.y);
+      float wk = 1./pow(dot(dd, dd) + .002, pw);
+      int ci = k - (k/uNCols)*uNCols;
+      acc += lin2ok(toLin(uCols[ci]))*wk; ws += wk;
+    }
+    col = ok2lin(acc/ws);
+    float fold = sin(r.x*14. + fbm(r*2. + loopOff(.5, uCycles))*9.);
+    col *= 1. + uShape*.35*fold;
+    a = 1.;
+  }
+  else if (uMode == 8) { // CURTAINS: columns (or arcs) of light rising from a glowing base
+    vec2 r = rot(radians(uAngle)) * q / uScale;
+    vec2 ext = .5*uRes/mn/uScale;
+    float yb = r.y + ext.y;                       // 0 at the bottom edge
+    float len = mix(.15, 1.6, uShape);
+    float L = uAux*1.2*exp(-yb/(len*.2));
+    int n = int(uCount);
+    for (int k = 0; k < 40; k++) {
+      if (k >= n) break;
+      float fk = float(k), rk = h11(fk), rk2 = h11(fk + 19.);
+      float li = mix(1., rk2*1.6, uVar);
+      float wk = mix(.01, .12, uThick)*(.5 + rk);
+      if (uVariant == 1) {                        // arcs from below the frame
+        float rr = length(r - vec2(0., -ext.y - .35));
+        float rad = .35 + (fk + .5)/float(n)*(ext.y*2. + .2) + .02*sin(TAU*(ph + rk));
+        L += li*exp(-pow((rr - rad)/wk, 2.))*exp(-yb/len)*.8;
+      } else {
+        float xk = (rk - .5)*2.*ext.x + .04*sin(TAU*(ph + rk2));
+        L += li*exp(-pow((r.x - xk)/wk, 2.))*exp(-yb/(len*(.5 + rk2)));
+      }
+    }
+    t = 1. - exp(-L*mix(1.1, .45, soft)) + uShift;
+    a = 1.; col = pal(t);
+  }
+  else if (uMode == 9) { // FLUTED: a glow seen through ribbed glass
+    vec2 r = rot(radians(uAngle)) * q / uScale;
+    vec2 ext = .5*uRes/mn/uScale;
+    float N = uCount;
+    float rw = 2.*ext.x/N;
+    float x = (r.x + ext.x)/rw;
+    float u = fract(x);
+    float bend = (u - .5)*rw*uRib*-2.5;           // each rib acts as a small lens
+    float disp = uAux*.06*(u - .5);
+    float sway = .05*sin(TAU*ph);
+    float yb = uVariant == 1 ? abs(r.y) : r.y + ext.y;
+    float w = mix(.06, .9, uThick), h = mix(.15, 1.8, uShape);
+    float gr = 0., gg = 0., gb = 0.;
+    for (int c = 0; c < 3; c++) {
+      float xs = r.x + bend + sway + (float(c) - 1.)*disp;
+      float wy = w*(1. + yb*.6);
+      float g = exp(-pow(xs/wy, 2.))*exp(-yb/h);
+      g += uVar*.7*exp(-pow((abs(xs) - wy*1.9)/(wy*.5), 2.))*exp(-yb/(h*.55));
+      g = 1. - exp(-g*2.2);
+      if (c == 0) gr = g; else if (c == 1) gg = g; else gb = g;
+    }
+    col = vec3(pal(gr + uShift).r, pal(gg + uShift).g, pal(gb + uShift).b);
+    float edge = smoothstep(0., mix(.02, .25, soft), u)*smoothstep(1., 1. - mix(.02, .25, soft), u);
+    col *= mix(1., .7 + .3*edge + .25*smoothstep(.75, 1., u)*edge, clamp(uRib*1.5, 0., 1.));
+    a = 1.;
+  }
   else { // HALO — soft radial glow, optional posterised steps
     vec2 r = rot(radians(uAngle)) * q / uScale;
     r.x *= mix(1., .55, uVar);
@@ -223,8 +366,10 @@ void main(){
   sr *= 1. - uVig*smoothstep(.2, .85, length(vp)*1.25);
   // grain: changes every frame of the loop, deterministic per frame
   float gseed = floor(uPhase*1000.);
-  float gn = h21(frag + gseed*1.37) - .5;
-  sr += gn*uGrain;
+  vec2 gp = floor(frag/max(uGrainSize, 1.)) + gseed*1.37;
+  float gm = h21(gp) - .5;
+  vec3 gc = vec3(h21(gp + 11.3), h21(gp + 27.1), h21(gp + 53.7)) - .5;
+  sr += mix(vec3(gm), gc, uGrainColor)*uGrain;
   outColor = vec4(clamp(sr, 0., 1.), 1.);
 }`;
 
@@ -289,6 +434,8 @@ void main(){
       f('uShift', s.colorShift); f('uCycles', s.cycles); f('uWarp', s.warp); f('uWarpScale', s.warpScale);
       f('uGlow', s.glow); f('uGrain', s.grain); f('uVig', s.vignette); f('uBright', s.bright);
       f('uContrast', s.contrast); f('uSat', s.sat); f('uSeed', s.seed);
+      f('uAux', s.aux); f('uRib', s.rib); f('uGrainSize', s.grainSize); f('uGrainColor', s.grainColor);
+      if (u.uVariant) gl.uniform1i(u.uVariant, s.variant | 0);
       gl.uniform2f(u.uCenter, s.cx, s.cy);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
