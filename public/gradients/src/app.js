@@ -249,7 +249,7 @@
       range.value = state[k]; num.value = +(+state[k]).toFixed(3); paintRange(range);
       const mode = MODES.find(m => m.id === state.mode) || MODES[0];
       lab.textContent = (mode.labels && mode.labels[k]) || p.label;
-      range.closest('.row').hidden = !!(mode.hide && mode.hide.includes(k)) || ((k === 'seamPos' || k === 'seamBlur') && !(state.layout > 0));
+      range.closest('.row').hidden = !!(mode.hide && mode.hide.includes(k)) || ((k === 'seamPos' || k === 'seamBlur' || k === 'rowB') && !(state.layout > 0));
     }
     modeBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
     const md = MODES.find(m => m.id === state.mode) || MODES[0];
