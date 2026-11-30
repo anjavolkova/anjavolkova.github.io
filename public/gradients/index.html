@@ -106,6 +106,14 @@ textarea{width:100%;height:64px;resize:vertical;font:12px/1.4 ui-monospace,SFMon
 .dl{display:inline-flex;align-items:center;height:34px;padding:0 12px;border-radius:8px;background:var(--ink);color:var(--accent-ink);font-weight:600;text-decoration:none;margin-top:4px}
 code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 .figma-only{display:none}
+.swg{margin-top:12px}
+.swg-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.swg-head b{font:600 12px/1.2 var(--sans);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.swg-head small{color:var(--muted);font-size:11px;white-space:nowrap}
+.swg-head button{height:26px;font-size:12px;padding:0 8px}
+.sw-list{display:flex;flex-wrap:wrap;gap:5px}
+.sw{width:26px;height:26px;padding:0;border-radius:6px;border:1px solid #ffffff22}
+.sw:hover{transform:scale(1.12);border-color:var(--ink)}
 .in-figma .figma-only{display:block}
 .in-figma .web-only{display:none}
 @media (max-width:900px){
@@ -183,6 +191,18 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
         <span class="sp" style="flex:1"></span>
         <button id="reseed" type="button" title="New random layout, same settings">Reseed</button>
       </div>
+      <div id="fig-swatches" class="figma-only">
+        <h2 style="margin-top:16px">From this Figma file</h2>
+        <div class="dims">
+          <label for="sw-target">Clicking a swatch</label>
+          <select id="sw-target" style="flex:1"></select>
+        </div>
+        <div class="dims">
+          <input id="sw-filter" type="text" placeholder="Filter by name" aria-label="Filter swatches" style="flex:1">
+          <button id="sw-refresh" type="button">Refresh</button>
+        </div>
+        <div id="sw-groups"><p class="hint">Reading variables and styles…</p></div>
+      </div>
       <p id="bg-note" class="hint" hidden>This pattern fills the whole frame, so the background color is not used.</p>
     </section>
 
@@ -191,9 +211,13 @@ code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
     <section class="export">
       <h2>Size</h2>
       <div id="sizes" class="sizes"></div>
+      <div class="dims"><label for="phone">Phone screen</label>
+        <select id="phone" style="flex:1"><option value="">Full-screen size…</option></select>
+      </div>
       <div class="dims">
         <label for="w">W</label><input id="w" type="number" min="16" max="8192">
         <label for="h">H</label><input id="h" type="number" min="16" max="8192">
+        <button id="rotate" type="button" title="Swap width and height">Rotate</button>
         <select id="scale" aria-label="Export scale"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
       </div>
       <button id="match-sel" type="button" hidden disabled style="margin-top:8px">Match selection size</button>

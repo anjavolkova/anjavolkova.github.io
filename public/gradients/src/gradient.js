@@ -69,7 +69,7 @@
     { key: 'cy',        label: 'Center Y',         min: -1,   max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'colorMix',  label: 'Color direction',  min: 0,    max: 1,   step: 0.01,  group: 'Color' },
     { key: 'colorShift',label: 'Color offset',     min: -1,   max: 1,   step: 0.01,  group: 'Color' },
-    { key: 'grain',     label: 'Amount',           min: 0,    max: 0.4, step: 0.005, group: 'Grain' },
+    { key: 'grain',     label: 'Amount',           min: 0,    max: 0.5, step: 0.005, group: 'Grain' },
     { key: 'grainSize', label: 'Size (px)',        min: 1,    max: 6,   step: 0.5,   group: 'Grain' },
     { key: 'grainColor',label: 'Color noise',      min: 0,    max: 1,   step: 0.01,  group: 'Grain' },
     { key: 'cycles',    label: 'Speed (cycles per loop)', min: 0, max: 6, step: 1,   group: 'Motion' },
@@ -101,7 +101,25 @@ uniform vec3 uCols[8]; uniform int uNCols; uniform vec3 uBg;
 uniform float uCount, uThick, uShape, uScale, uAngle, uVar, uSoft, uMix, uShift;
 uniform float uCycles, uWarp, uWarpScale, uGlow, uGrain, uVig, uBright, uContrast, uSat, uSeed;
 uniform vec2 uCenter;
-uniform float uAux, uRib, uGrainSize, uGrainColor; uniform int uVariant;
+uniform float uAux, uRib, uGrainSize, uGrainColor, uPxScale; uniform int uVariant;
+
+// ---- grain: PCG integer hash -> Box-Muller Gaussian, smooth-interpolated for larger sizes
+uint pcg(uint v){ uint s = v*747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s)*277803737u; return (w >> 22u) ^ w; }
+float u01(uvec3 p){ return (float(pcg(p.x + pcg(p.y + pcg(p.z)))) + .5)/4294967296.; }
+float gauss(ivec2 c, uint frame, uint ch){
+  uvec3 k = uvec3(uint(c.x + 65536), uint(c.y + 65536), frame*7u + ch*1013u);
+  float a = u01(k), b = u01(k + uvec3(0u, 0u, 50021u));
+  return sqrt(-2.*log(a))*cos(6.28318530718*b);
+}
+float grainAt(vec2 frag, float cell, uint frame, uint ch){
+  if (cell <= 1.) return gauss(ivec2(floor(frag)), frame, ch);
+  vec2 g = frag/cell - .5; vec2 i = floor(g), f = g - i;
+  f = f*f*(3. - 2.*f);
+  ivec2 c = ivec2(i);
+  float v = mix(mix(gauss(c, frame, ch), gauss(c + ivec2(1,0), frame, ch), f.x),
+                mix(gauss(c + ivec2(0,1), frame, ch), gauss(c + ivec2(1,1), frame, ch), f.x), f.y);
+  return v*1.6;   // bilinear blending lowers the spread; bring it back to roughly unit sigma
+}
 const float TAU = 6.28318530718;
 
 float h11(float n){ return fract(sin(n*127.1 + uSeed*311.7)*43758.5453); }
@@ -365,11 +383,17 @@ void main(){
   vec2 vp = (frag/uRes - .5);
   sr *= 1. - uVig*smoothstep(.2, .85, length(vp)*1.25);
   // grain: changes every frame of the loop, deterministic per frame
-  float gseed = floor(uPhase*1000.);
-  vec2 gp = floor(frag/max(uGrainSize, 1.)) + gseed*1.37;
-  float gm = h21(gp) - .5;
-  vec3 gc = vec3(h21(gp + 11.3), h21(gp + 27.1), h21(gp + 53.7)) - .5;
-  sr += mix(vec3(gm), gc, uGrainColor)*uGrain;
+  if (uGrain > 0.) {
+    uint frame = uint(floor(uPhase*4096.));
+    float cell = max(uGrainSize, 1.)*uPxScale;           // grain size in output pixels, kept in preview
+    float amp = uGrain*.3*min(cell, 1.);                  // sub-pixel grain averages out in a downscaled preview
+    float gm = grainAt(frag, cell, frame, 0u);
+    vec3 gc = vec3(gm, grainAt(frag, cell, frame, 1u), grainAt(frag, cell, frame, 2u));
+    vec3 n = mix(vec3(gm), gc, uGrainColor);
+    float lum2 = dot(sr, vec3(.2126,.7152,.0722));
+    float film = .55 + .45*(1. - pow(abs(lum2*2. - 1.), 2.));  // a little less in deep shadows and highlights
+    sr += n*amp*film;
+  }
   outColor = vec4(clamp(sr, 0., 1.), 1.);
 }`;
 
@@ -413,7 +437,7 @@ void main(){
     }
 
     /** Draw one frame. phase is 0..1 through the loop. */
-    render(state, width, height, phase) {
+    render(state, width, height, phase, pxScale) {
       const { gl, canvas, u } = this;
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       gl.viewport(0, 0, width, height);
@@ -434,6 +458,7 @@ void main(){
       f('uShift', s.colorShift); f('uCycles', s.cycles); f('uWarp', s.warp); f('uWarpScale', s.warpScale);
       f('uGlow', s.glow); f('uGrain', s.grain); f('uVig', s.vignette); f('uBright', s.bright);
       f('uContrast', s.contrast); f('uSat', s.sat); f('uSeed', s.seed);
+      f('uPxScale', pxScale > 0 ? pxScale : 1);
       f('uAux', s.aux); f('uRib', s.rib); f('uGrainSize', s.grainSize); f('uGrainColor', s.grainColor);
       if (u.uVariant) gl.uniform1i(u.uVariant, s.variant | 0);
       gl.uniform2f(u.uCenter, s.cx, s.cy);

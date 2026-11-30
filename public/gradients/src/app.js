@@ -9,7 +9,7 @@
   const el = (tag, attrs = {}, kids = []) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
-      if (k === 'text') n.textContent = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+      if (v == null) continue; if (k === 'text') n.textContent = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
     }
     [].concat(kids).forEach(c => c && n.append(c));
     return n;
@@ -53,7 +53,7 @@
   const ro = new ResizeObserver(() => { pv = previewSize(); draw(); });
   ro.observe($('#stage-box'));
 
-  function draw() { renderer.render(state, pv.w, pv.h, phase); }
+  function draw() { renderer.render(state, pv.w, pv.h, phase, pv.w / outSize().w); }
   function tick(t) {
     const dt = (t - lastT) / 1000; lastT = t;
     if (playing && state.cycles > 0) { phase = (phase + dt / state.loop) % 1; draw(); updateScrub(); }
@@ -94,7 +94,7 @@
   try { thumbR = new GradientRenderer(thumbCanvas); } catch (e) { /* thumbnails optional */ }
   function thumb(s) {
     if (!thumbR) return '';
-    thumbR.render(Object.assign(clone(DEFAULTS), s), 160, 160, 0.15);
+    thumbR.render(Object.assign(clone(DEFAULTS), s), 160, 160, 0.15, 160 / 1080);
     return thumbCanvas.toDataURL('image/jpeg', 0.85);
   }
   function applyPreset(p) {
@@ -185,6 +185,12 @@
       box.append(wrap);
     });
     $('#add-color').disabled = state.colors.length >= 8;
+    const tgt = $('#sw-target'), prev = tgt.value;
+    tgt.textContent = '';
+    tgt.append(el('option', { value: 'add', text: 'Adds it to the palette' }));
+    state.colors.forEach((c, i) => tgt.append(el('option', { value: 'c' + i, text: 'Replaces color ' + (i + 1) })));
+    tgt.append(el('option', { value: 'bg', text: 'Sets the background' }));
+    tgt.value = [...tgt.options].some(o => o.value === prev) ? prev : 'add';
     $('#bg').value = state.bg;
     $('#grad-bar').style.background = 'linear-gradient(90deg,' + state.colors.join(',') + ')';
   }
@@ -261,11 +267,28 @@
   ];
   const sizeBox = $('#sizes');
   SIZES.forEach(([n, w, h]) => sizeBox.append(el('button', { type: 'button', 'data-w': w, 'data-h': h, text: n, onclick: () => setSize(w, h) })));
+  // Full phone screens (portrait, physical pixels). Apple figures from apple.com tech specs.
+  const PHONES = [
+    ['iPhone 17 / 17 Pro', 1206, 2622], ['iPhone 17 Pro Max', 1320, 2868], ['iPhone Air', 1260, 2736],
+    ['iPhone 16 / 15', 1179, 2556], ['Android (1080 × 2400)', 1080, 2400],
+  ];
+  const phoneSel = $('#phone');
+  const sw = Math.round(Math.min(screen.width, screen.height) * (window.devicePixelRatio || 1));
+  const sh = Math.round(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1));
+  const phoneOpts = [];
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  if (!IN_FIGMA && coarse && sw >= 300 && sh / sw > 1.6) phoneOpts.push(['This phone', sw, sh]);   // only when opened on a phone
+  phoneOpts.push(...PHONES);
+  phoneOpts.forEach(([n, w, h], i) => phoneSel.append(el('option', { value: i, text: n + ' · ' + w + '×' + h })));
+  phoneSel.addEventListener('change', () => { const o = phoneOpts[+phoneSel.value]; if (o) setSize(o[1], o[2]); });
+  $('#rotate').addEventListener('click', () => setSize(size.h, size.w));
   function setSize(w, h) {
     size = { w: Math.max(16, Math.min(8192, Math.round(w))), h: Math.max(16, Math.min(8192, Math.round(h))) };
     store.set('size', size);
     $('#w').value = size.w; $('#h').value = size.h;
     sizeBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.w === size.w && +b.dataset.h === size.h));
+    const pi = phoneOpts.findIndex(o => o[1] === size.w && o[2] === size.h);
+    phoneSel.value = pi >= 0 ? String(pi) : '';
     pv = previewSize(); draw();
   }
   $('#w').addEventListener('change', () => setSize(+$('#w').value || size.w, size.h));
@@ -434,6 +457,64 @@
       } else if (m.type === 'done') toast(m.message);
       else if (m.type === 'error') toast(m.message);
     });
+    // ---- swatches from the Figma file ----
+    let swGroups = [];
+    const HEX = /^#[0-9a-f]{6}$/i;
+    function applySwatch(hex) {
+      if (!HEX.test(hex)) return;
+      const t = $('#sw-target').value;
+      if (t === 'bg') change(s => { s.bg = hex; });
+      else if (t && t[0] === 'c') change(s => { s.colors[+t.slice(1)] = hex; });
+      else if (state.colors.length < 8) change(s => { s.colors.push(hex); });
+      else { toast('The palette holds 8 colors. Pick “Replaces color …” instead.'); return; }
+      renderColors();
+    }
+    function renderSwatches() {
+      const box = $('#sw-groups'); box.textContent = '';
+      const q = ($('#sw-filter').value || '').trim().toLowerCase();
+      let shown = 0;
+      swGroups.forEach(g => {
+        const items = g.items ? g.items.filter(it => !q || it.name.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)) : null;
+        if (items && !items.length) return;
+        const head = el('div', { class: 'swg-head' }, [el('b', { text: g.name, title: g.name }), el('small', { text: g.kind })]);
+        if (items) {
+          head.append(el('button', { type: 'button', text: 'Use as palette', title: 'Replace the palette with these colors (first 8)', onclick: () => {
+            const cols = items.map(i => i.hex).filter(h => HEX.test(h)).slice(0, 8);
+            if (cols.length < 2) { applySwatch(cols[0]); return; }
+            change(s => { s.colors = cols; }); renderColors();
+          } }));
+        } else {
+          head.append(el('button', { type: 'button', text: g.loading ? 'Loading…' : 'Load colors', disabled: g.loading ? '' : null, onclick: () => {
+            g.loading = true; renderSwatches();
+            parent.postMessage({ pluginMessage: { type: 'load-library', key: g.key } }, '*');
+          } }));
+        }
+        const list = el('div', { class: 'sw-list' });
+        (items || []).forEach(it => {
+          const b = el('button', { type: 'button', class: 'sw', title: it.name + ' · ' + it.hex, 'aria-label': it.name + ' ' + it.hex, onclick: () => applySwatch(it.hex) });
+          b.style.background = HEX.test(it.hex) ? it.hex : '#000';
+          list.append(b);
+        });
+        box.append(el('div', { class: 'swg' }, [head, list]));
+        shown++;
+      });
+      if (!shown) box.append(el('p', { class: 'hint', text: q ? 'No swatches match.' : 'No color variables, color styles or enabled libraries found. Select layers to pick up their colors.' }));
+    }
+    window.addEventListener('message', e => {
+      const m = e.data && e.data.pluginMessage; if (!m) return;
+      if (m.type === 'swatches') {
+        const loaded = new Map(swGroups.filter(g => g.kind === 'Library' && g.items).map(g => [g.id, g.items]));
+        swGroups = (m.groups || []).map(g => (loaded.has(g.id) ? Object.assign(g, { items: loaded.get(g.id) }) : g));
+        renderSwatches();
+      } else if (m.type === 'library') {
+        const g = swGroups.find(x => x.key === m.key);
+        if (g) { g.loading = false; g.items = m.items; if (m.error) toast('Library: ' + m.error); }
+        renderSwatches();
+      }
+    });
+    $('#sw-filter').addEventListener('input', renderSwatches);
+    $('#sw-refresh').addEventListener('click', () => parent.postMessage({ pluginMessage: { type: 'refresh-swatches' } }, '*'));
+
     $('#match-sel').addEventListener('click', () => { if (sel && sel.width) setSize(sel.width, sel.height); });
   }
 
