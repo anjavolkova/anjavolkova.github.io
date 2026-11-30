@@ -6,12 +6,13 @@
   // Every mode shares the same generic parameters; each mode renames the ones it uses
   // (`labels`), hides the rest (`hide`), may offer a `variants` dropdown, and brings
   // `defaults` that are applied when you switch to it (colours and finish stay).
-  const ALL_SHAPE = ['count', 'thick', 'shape', 'aux', 'rib', 'variation', 'cx', 'cy', 'colorMix'];
+  const ALL_SHAPE = ['count', 'thick', 'shape', 'aux', 'rib', 'variation', 'cx', 'cy', 'colorMix', 'seamPos', 'seamBlur'];
   const hideExcept = keep => ALL_SHAPE.filter(k => !keep.includes(k));
   const MODES = [
     { id: 'bars', name: 'Bars', usesBg: true,
       labels: { count: 'Bars', thick: 'Bar width (1 = no gaps)', shape: 'Shortest bar', aux: 'Tallest bar', variation: 'Randomness', rib: 'Ribbing', soft: 'Fade length', colorMix: 'Color across bars' },
-      hide: hideExcept(['count', 'thick', 'shape', 'aux', 'rib', 'variation', 'colorMix']),
+      hide: hideExcept(['count', 'thick', 'shape', 'aux', 'rib', 'variation', 'colorMix', 'seamPos', 'seamBlur']),
+      layouts: ['One row', 'Split: grow from the edges', 'Split: grow from the middle', 'Split: stacked (both grow up)'],
       variants: { label: 'Height pattern', options: ['Random', 'Rising', 'Falling', 'Peak', 'Valley', 'Wave'] },
       defaults: { count: 9, thick: 1, shape: 0.35, aux: 1, rib: 0, variation: 0.7, soft: 0.5, colorMix: 0.15, variant: 0, angle: 0 } },
     { id: 'stripes', name: 'Stripes', usesBg: true,
@@ -61,6 +62,8 @@
     { key: 'shape',     label: 'Shape',            min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'aux',       label: 'Extra',            min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'rib',       label: 'Ribs',             min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
+    { key: 'seamPos',   label: 'Split position',   min: 0.05, max: 0.95, step: 0.01, group: 'Shape' },
+    { key: 'seamBlur',  label: 'Seam blur',        min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'variation', label: 'Randomness',       min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'soft',      label: 'Softness',         min: 0,    max: 1,   step: 0.01,  group: 'Shape' },
     { key: 'scale',     label: 'Scale',            min: 0.3,  max: 3,   step: 0.01,  group: 'Shape' },
@@ -84,7 +87,7 @@
   ];
 
   const DEFAULTS = {
-    mode: 'bars', variant: 0, count: 9, thick: 1, shape: 0.35, aux: 1, rib: 0, scale: 1, angle: 0, cx: 0, cy: 0,
+    mode: 'bars', variant: 0, layout: 0, seamPos: 0.5, seamBlur: 0.15, count: 9, thick: 1, shape: 0.35, aux: 1, rib: 0, scale: 1, angle: 0, cx: 0, cy: 0,
     variation: 0.7, soft: 0.5, colorMix: 0.15, colorShift: 0, cycles: 1, loop: 8,
     warp: 0, warpScale: 1.5, glow: 0.2, grain: 0.06, grainSize: 1, grainColor: 0, vignette: 0.2, bright: 1, contrast: 1, sat: 1,
     seed: 7, bg: '#000000', colors: ['#f6a6c8', '#7b8cff', '#2b3cff', '#0a0f6b'],
@@ -101,7 +104,7 @@ uniform vec3 uCols[8]; uniform int uNCols; uniform vec3 uBg;
 uniform float uCount, uThick, uShape, uScale, uAngle, uVar, uSoft, uMix, uShift;
 uniform float uCycles, uWarp, uWarpScale, uGlow, uGrain, uVig, uBright, uContrast, uSat, uSeed;
 uniform vec2 uCenter;
-uniform float uAux, uRib, uGrainSize, uGrainColor, uPxScale; uniform int uVariant;
+uniform float uAux, uRib, uGrainSize, uGrainColor, uPxScale, uSeamBlur, uSeamPos; uniform int uVariant, uLayout;
 
 // ---- grain: PCG integer hash -> Box-Muller Gaussian, smooth-interpolated for larger sizes
 uint pcg(uint v){ uint s = v*747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s)*277803737u; return (w >> 22u) ^ w; }
@@ -163,6 +166,34 @@ vec3 pal(float t){
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
 float aa(float d, float w){ return clamp(.5 - d/max(w,1e-4), 0., 1.); }
 
+// One row of bars. y runs 0 at the bars' base to 1 at the far edge; salt gives a different random row.
+vec4 barLayer(vec2 r, float y, float salt, float px, float ph){
+  float N = uCount;
+  float spanX = uRes.x/min(uRes.x, uRes.y)/uScale;
+  float x = (r.x + .5*spanX) * N / spanX;
+  float i = floor(x), u = fract(x);
+  float rnd = h11(i + salt), rnd2 = h11(i + 41. + salt);
+  float c01 = (i + .5)/N;
+  float prof = rnd;                                               // 0 random
+  if (uVariant == 1) prof = c01;                                  // rising
+  else if (uVariant == 2) prof = 1. - c01;                        // falling
+  else if (uVariant == 3) prof = 1. - abs(2.*c01 - 1.);           // peak
+  else if (uVariant == 4) prof = abs(2.*c01 - 1.);                // valley
+  else if (uVariant == 5) prof = .5 + .5*sin(TAU*c01*1.5);        // wave
+  float h01 = uVariant == 0 ? mix(1., rnd, uVar) : clamp(prof + (rnd - .5)*uVar, 0., 1.);
+  float k = floor(rnd2*2.) + 1.;
+  float top = mix(uShape, uAux, h01) + .06*sin(TAU*(ph*k + rnd))*step(.001, uCycles);
+  float s = max(uSoft*.8, .005);
+  float a = 1. - smoothstep(top - s, top, y);
+  if (uThick < .999) {                                            // gaps only when Bar width < 1
+    float w = max(uThick, .02);
+    a *= aa(abs(u - .5) - w*.5, px*N*1.5/max(spanX, .01));
+  }
+  float t = mix(clamp(y, 0., 1.)/max(top, .05), c01, uMix*.6) + uShift;
+  vec3 col = pal(t) * mix(1., .55 + .45*sin(3.14159*u), uRib);    // fluted shading, 0 = flat
+  return vec4(col, a);
+}
+
 void main(){
   vec2 frag = gl_FragCoord.xy;
   float mn = min(uRes.x, uRes.y);
@@ -183,30 +214,22 @@ void main(){
 
   if (uMode == 0) { // BARS: columns, each a vertical palette run fading out at its own height
     vec2 r = rot(radians(uAngle)) * q / uScale;
-    float N = uCount;
-    float spanX = uRes.x/mn/uScale;
-    float x = (r.x + .5*spanX) * N / spanX;
-    float i = floor(x), u = fract(x);
-    float rnd = h11(i), rnd2 = h11(i+41.);
-    float y = r.y*uScale/(uRes.y/mn) + .5;                       // 0 bottom .. 1 top
-    float c01 = (i + .5)/N;
-    float prof = rnd;                                             // 0 random
-    if (uVariant == 1) prof = c01;                                // rising
-    else if (uVariant == 2) prof = 1. - c01;                      // falling
-    else if (uVariant == 3) prof = 1. - abs(2.*c01 - 1.);         // peak
-    else if (uVariant == 4) prof = abs(2.*c01 - 1.);              // valley
-    else if (uVariant == 5) prof = .5 + .5*sin(TAU*c01*1.5);      // wave
-    float h01 = uVariant == 0 ? mix(1., rnd, uVar) : clamp(prof + (rnd - .5)*uVar, 0., 1.);
-    float k = floor(rnd2*2.) + 1.;
-    float top = mix(uShape, uAux, h01) + .06*sin(TAU*(ph*k + rnd))*step(.001, uCycles);
-    float s = max(soft*.8, .005);
-    a = 1. - smoothstep(top - s, top, y);
-    if (uThick < .999) {                                          // gaps only when Bar width < 1
-      float w = max(uThick, .02);
-      a *= aa(abs(u - .5) - w*.5, px*N*1.5/max(spanX, .01));
+    float y = r.y*uScale/(uRes.y/mn) + .5;                        // 0 bottom .. 1 top
+    if (uLayout == 0) {
+      vec4 L = barLayer(r, y, 0., px, ph);
+      col = L.rgb; a = L.a;
+    } else {
+      // two rows of bars split at uSeamPos; the upper row has its own random heights
+      float sp = clamp(uSeamPos, .05, .95);
+      float yl = y/sp, yu = (y - sp)/(1. - sp);                   // 0..1 inside each half
+      float lo = uLayout == 2 ? 1. - yl : yl;                     // 1 edges, 2 center, 3 stacked
+      float up = uLayout == 1 ? 1. - yu : yu;
+      vec4 A = barLayer(r, lo, 0., px, ph), B = barLayer(r, up, 101., px, ph);
+      vec3 ca = mix(bg, A.rgb, A.a), cb = mix(bg, B.rgb, B.a);
+      float bw = max(uSeamBlur*.25, px*.5);
+      float m = smoothstep(sp - bw, sp + bw, y);
+      col = mix(ca, cb, m); a = 1.;
     }
-    t = mix(y/max(top, .05), c01, uMix*.6) + uShift;
-    col = pal(t) * mix(1., .55 + .45*sin(3.14159*u), uRib);       // fluted shading, 0 = flat
   }
   else if (uMode == 1) { // STRIPES — diagonal bands over a palette sweep
     vec2 r = rot(radians(uAngle + 45.)) * q / uScale;
@@ -478,6 +501,8 @@ void main(){
       f('uPxScale', pxScale > 0 ? pxScale : 1);
       f('uAux', s.aux); f('uRib', s.rib); f('uGrainSize', s.grainSize); f('uGrainColor', s.grainColor);
       if (u.uVariant) gl.uniform1i(u.uVariant, s.variant | 0);
+      if (u.uLayout) gl.uniform1i(u.uLayout, s.layout | 0);
+      f('uSeamBlur', s.seamBlur); f('uSeamPos', s.seamPos);
       gl.uniform2f(u.uCenter, s.cx, s.cy);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }

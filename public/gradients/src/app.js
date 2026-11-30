@@ -181,6 +181,7 @@
   });
 
   $('#variant').addEventListener('change', e => { change(s => { s.variant = +e.target.value; }); });
+  $('#layout').addEventListener('change', e => { change(s => { s.layout = +e.target.value; }); syncControls(); });
 
   // ---------- colours ----------
   function renderColors() {
@@ -248,7 +249,7 @@
       range.value = state[k]; num.value = +(+state[k]).toFixed(3); paintRange(range);
       const mode = MODES.find(m => m.id === state.mode) || MODES[0];
       lab.textContent = (mode.labels && mode.labels[k]) || p.label;
-      range.closest('.row').hidden = !!(mode.hide && mode.hide.includes(k));
+      range.closest('.row').hidden = !!(mode.hide && mode.hide.includes(k)) || ((k === 'seamPos' || k === 'seamBlur') && !(state.layout > 0));
     }
     modeBox.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
     const md = MODES.find(m => m.id === state.mode) || MODES[0];
@@ -259,6 +260,12 @@
       vs.textContent = '';
       md.variants.options.forEach((o, i) => vs.append(el('option', { value: i, text: o })));
       vs.value = String(Math.min(state.variant | 0, md.variants.options.length - 1));
+    }
+    $('#layout-row').hidden = !md.layouts;
+    if (md.layouts) {
+      const ls = $('#layout'); ls.textContent = '';
+      md.layouts.forEach((o, i) => ls.append(el('option', { value: i, text: o })));
+      ls.value = String(Math.min(state.layout | 0, md.layouts.length - 1));
     }
     $('#bg-row').classList.toggle('off', !md.usesBg);
     $('#bg-note').hidden = !!md.usesBg;
