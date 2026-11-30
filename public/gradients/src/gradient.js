@@ -41,7 +41,7 @@
     { id: 'flow', name: 'Flow',
       labels: { count: 'Color points', thick: 'Stretch', shape: 'Silk folds', variation: 'Spread', soft: 'Softness', angle: 'Flow angle' },
       hide: hideExcept(['count', 'thick', 'shape', 'variation']),
-      defaults: { count: 5, thick: 0.4, shape: 0.3, variation: 0.7, soft: 0.6, angle: 20, warp: 0.15 } },
+      defaults: { count: 5, thick: 0.4, shape: 0.1, variation: 0.7, soft: 0.7, angle: 20, warp: 0 } },
     { id: 'curtains', name: 'Curtains',
       labels: { count: 'Rays', thick: 'Ray width', shape: 'Ray length', aux: 'Base glow', variation: 'Ray brightness spread', soft: 'Softness', angle: 'Light from (angle)' },
       hide: hideExcept(['count', 'thick', 'shape', 'aux', 'variation']),
@@ -128,6 +128,10 @@ float vnoise(vec2 p){
   vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y);
 }
+float snoise(vec2 p){   // value noise with quintic fade: C2-smooth, no grid creases
+  vec2 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y);
+}
 float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<5;i++){ s+=a*vnoise(p); p=p*2.03+17.1; a*=.5; } return s; }
 // noise that loops in time: sample along a circle in noise space
 vec2 loopOff(float r, float k){ float a = TAU*uPhase*k; return r*vec2(cos(a), sin(a)); }
@@ -168,7 +172,8 @@ void main(){
   // domain warp (loops)
   if (uWarp > 0.) {
     vec2 o = loopOff(.6, uCycles);
-    vec2 w = vec2(fbm(q*uWarpScale + o + 3.1), fbm(q*uWarpScale - o + 9.7)) - .5;
+    vec2 qa = q*uWarpScale;
+    vec2 w = vec2(snoise(qa + o + 3.1)*.65 + snoise(qa*2.03 + o + 1.7)*.35, snoise(qa - o + 9.7)*.65 + snoise(qa*2.03 - o + 5.3)*.35) - .5;
     q += w*uWarp*.6;
   }
   vec3 bg = toLin(uBg);
@@ -281,27 +286,36 @@ void main(){
     t = 1. - exp(-v*1.8) + uShift;
     a = 1.; col = pal(t);
   }
-  else if (uMode == 7) { // FLOW: colour points blended like a mesh gradient, with silk folds
+  else if (uMode == 7) { // FLOW: colour points blended with wide Gaussian falloffs (no creases), gentle silk
     vec2 r = rot(radians(uAngle)) * q / uScale;
-    r.x /= mix(1., 3., uThick);
+    // low-frequency, quintic-smooth drift so the field bends without ripples
+    vec2 lo = loopOff(.45, uCycles);
+    r += .22*vec2(snoise(r*.9 + lo + 4.1), snoise(r*.9 - lo + 8.3)) - .11;
+    float st = mix(1., 3., uThick);
+    r.x /= st;
     vec2 ext = .5*uRes/mn;
     int n = int(clamp(uCount, 2., 8.));
-    vec3 acc = vec3(0.); float ws = 0.;
-    float pw = mix(4., 1.1, soft);
+    float sig = mix(.07, .42, soft);
+    float d2s[8]; float dmin = 1e9;
     for (int k = 0; k < 8; k++) {
       if (k >= n) break;
       float fk = float(k);
       vec2 base = (vec2(h11(fk*3.1), h11(fk*7.7)) - .5) * ext * 2. * mix(.4, 1.2, uVar);
       float dir = h11(fk + 2.) > .5 ? 1. : -1.;
       base += .18*vec2(cos(TAU*(ph*dir + h11(fk))), sin(TAU*(ph*dir + h11(fk+5.))));
-      vec2 dd = r - vec2(base.x/mix(1., 3., uThick), base.y);
-      float wk = 1./pow(dot(dd, dd) + .002, pw);
+      vec2 dd = r - vec2(base.x/st, base.y);
+      d2s[k] = dot(dd, dd); dmin = min(dmin, d2s[k]);
+    }
+    vec3 acc = vec3(0.); float ws = 0.;
+    for (int k = 0; k < 8; k++) {
+      if (k >= n) break;
+      float wk = exp(-(d2s[k] - dmin)/(2.*sig*sig));      // subtract the nearest to stay in range
       int ci = k - (k/uNCols)*uNCols;
       acc += lin2ok(toLin(uCols[ci]))*wk; ws += wk;
     }
     col = ok2lin(acc/ws);
-    float fold = sin(r.x*14. + fbm(r*2. + loopOff(.5, uCycles))*9.);
-    col *= 1. + uShape*.35*fold;
+    float fold = sin(dot(r, vec2(.8, .6))*7. + snoise(r*1.2 + lo)*3.);
+    col *= 1. + uShape*.22*fold;
     a = 1.;
   }
   else if (uMode == 8) { // CURTAINS: columns (or arcs) of light rising from a glowing base
@@ -394,6 +408,9 @@ void main(){
     float film = .55 + .45*(1. - pow(abs(lum2*2. - 1.), 2.));  // a little less in deep shadows and highlights
     sr += n*amp*film;
   }
+  // triangular dither of about one 8-bit step: removes banding in smooth gradients
+  uvec3 dk = uvec3(uint(frag.x), uint(frag.y), uint(floor(uPhase*4096.)) + 911u);
+  sr += (u01(dk) + u01(dk + uvec3(0u, 0u, 7919u)) - 1.)/255.;
   outColor = vec4(clamp(sr, 0., 1.), 1.);
 }`;
 
