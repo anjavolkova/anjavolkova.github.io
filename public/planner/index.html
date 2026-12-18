@@ -466,6 +466,57 @@ label.l,.form legend,.mcard label{font-family:var(--mono);font-weight:400;font-s
 .page textarea{font-family:var(--sans);font-size:17px;letter-spacing:-.03em}
 dialog .dh h2{font-size:30px}
 .hero-title{margin-top:22px!important}
+/* ---- cleanup pass: hero composition, numerals, month ledger ---- */
+.hero{min-height:380px}
+.hero.hero-tall{min-height:440px}
+.hero .hero-copy{max-width:640px;padding:32px 36px}
+.hero-title{margin:26px 0 10px!important;line-height:.8!important}
+.hero-goal{margin:18px 0 8px!important;line-height:1.25!important}
+.hero-nums,.hero-nums b,.nums b,.lact,.field.num,.gbox b{letter-spacing:-.01em!important;font-variant-numeric:lining-nums tabular-nums}
+.hero-nums b{font:400 30px/1 var(--serif)!important}
+.hero-h{font:400 46px/1 var(--serif)!important;letter-spacing:-.06em!important;margin:12px 0 6px!important}
+.ghero{display:block}
+.ghero .nums{margin:16px 0 12px;gap:34px}
+.ghero .nums b{font:400 34px/1.05 var(--serif)!important;color:var(--cream)}
+.ghero .nums .kicker{color:var(--blush);opacity:.85}
+.ghero .prog{background:rgba(255,248,238,.18);max-width:520px}
+.gmsg{margin:8px 0 0;font-size:14px;color:rgba(255,248,238,.8)}
+.cols3{align-items:start}
+.ledger-h{font:400 40px/1 var(--serif);letter-spacing:-.09em;margin:30px 0 12px}
+.ledger{background:var(--paper,#FFFBF6);border:1px solid var(--line,#E8DCD6);border-radius:16px;overflow:hidden}
+.lrow{display:grid;grid-template-columns:180px 130px 110px minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:center;padding:10px 18px;border-top:1px solid var(--line,#EADFD9);background:none!important;box-shadow:none!important;border-radius:0!important;animation:none!important}
+.mcard.lrow{display:grid;flex-direction:initial}
+.lhead{border-top:0;font:400 12px/1.2 "Atkinson Hyperlegible Mono",ui-monospace,monospace;letter-spacing:-.05em;color:var(--ink-2);background:rgba(90,22,32,.04)!important;padding:10px 18px}
+.lm{display:flex;flex-direction:column;gap:2px}
+.lname{all:unset;cursor:pointer;font:400 24px/1 var(--serif);letter-spacing:-.07em;color:var(--ink)}
+.lname:hover,.lname:focus-visible{color:var(--accent,#91255C);text-decoration:underline}
+.lcount{font:400 12px/1.3 "Atkinson Hyperlegible Mono",ui-monospace,monospace;letter-spacing:-.05em;color:var(--goal);display:flex;gap:4px;align-items:center}
+.lcount.warn{color:#9A6B12}
+.lcount svg{width:12px;height:12px}
+.lrow .field{width:100%;min-height:36px;padding:6px 10px}
+.lrow .field::placeholder{color:#B9A9AF}
+.lact{font:400 22px/1 var(--serif)}
+.lnext{font-size:14px}
+.lchecks{grid-column:1/-1;margin-top:-4px}
+.lchecks summary{font:400 12px "Atkinson Hyperlegible Mono",ui-monospace,monospace;letter-spacing:-.05em;color:var(--ink-2);cursor:pointer}
+.lrow.nogoal{border-top:1px solid var(--line,#EADFD9);border-left:3px solid #D9A93A!important;background:#FFFBEF!important}
+@media (max-width:860px){
+  .lhead{display:none}
+  .lrow{grid-template-columns:1fr 1fr;row-gap:8px}
+  .lm,.lnext{grid-column:1/-1}
+  .lrow>div:nth-child(4){grid-column:1/-1}
+  .hero-h{font-size:34px!important}
+}
+.contour{animation:contour-in 1.4s ease-out both}
+@keyframes contour-in{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.contour{animation:none}}
+.hero{background:#3E0E19}
+.mcard.lrow.nogoal{border:0!important;border-top:1px solid var(--line,#EADFD9)!important;border-left:3px solid #D9A93A!important;background:#FFFBEF!important}
+@media (max-width:700px){
+  .hero:not(.hero-month){min-height:0}
+  .hero .hero-art.narrow{top:auto;bottom:0;height:auto}
+  .hero:not(.hero-month) .hero-copy{padding:24px 22px calc((100vw - 24px) * .44 + 10px)}
+}
 
 </style>
 </head>
@@ -979,33 +1030,62 @@ function twinkles(n, w, h, seed, ymax = h) {
   for (let i = 0; i < n; i++) { const x = r() * w, y = 10 + r() * (ymax - 20), sz = 3 + r() * 8; s += `<path class="twinkle" style="animation-delay:${(r() * 4).toFixed(2)}s;animation-duration:${(2.4 + r() * 3).toFixed(2)}s" d="${sparkle(x, y, sz, r() > .5 ? 8 : 4)}" fill="${STARC[Math.floor(r() * STARC.length)]}"/>`; }
   return s;
 }
-function heroYear(copy) {
+function ridgeY(x, k) {
+  // k: layer index 0 (far) .. 3 (near); smooth rolling hills built from sines
+  const base = [250, 290, 326, 362][k], a = [30, 26, 22, 18][k], ph = [0.3, 1.7, 3.1, 4.6][k];
+  return base - a * Math.sin(x / (150 + k * 30) + ph) - a * .45 * Math.sin(x / (61 + k * 9) + ph * 2) - 6 * Math.sin(x / 19 + k);
+}
+const pathY = (x, X0, X1) => { const t = Math.max(0, Math.min(1, (x - X0) / (X1 - X0))); return 372 - 230 * (t * t * (3 - 2 * t) * .7 + t * .3) - 12 * Math.sin(x / 55) - 6 * Math.sin(x / 21 + 1); };
+function polyline(fn, x0, x1, step = 6) { let d = ''; for (let x = x0; x <= x1 + .1; x += step) d += (d ? 'L' : 'M') + x.toFixed(0) + ' ' + fn(x).toFixed(1); return d; }
+function heroYear(copy, tall = false) {
+  const narrow = window.matchMedia('(max-width: 700px)').matches;
   const g = G(), f = g ? Math.max(0, frac(current())) : 0, fx = Math.min(1, f);
-  const X0 = 70, X1 = 1130, xf = X0 + (X1 - X0) * fx;
-  let nodes = '';
-  for (let m = 0; m < 12; m++) {
-    const x = X0 + (X1 - X0) * (m + .5) / 12, y = vy(x), gr = g ? monthGrowth(m) : -1, sc = SCENE[m];
-    let n = '';
-    if (gr >= .65) n += `<g class="glowy">${xstitch(sc.x === 'heart' ? 'heart' : 'rose', x, y - 34, 3, gr >= 1 ? '#F2A7C3' : '#FFF4EA', { anim:.8 + m * .15 })}</g>`;
-    else if (gr >= .3) n += xstitch('flower', x, y - 30, 2, '#F2A7C3', { anim:.8 + m * .15 });
-    else n += `<circle cx="${x}" cy="${y - 22}" r="3.2" fill="${gr < 0 ? 'none' : '#FFF4EA'}" stroke="#FFF4EA" stroke-dasharray="${gr < 0 ? '2 2' : ''}" opacity=".7"/>`;
-    if (gr >= 1) n += `<g class="stamp-in" style="animation-delay:${1.6 + m * .1}s">${waxSeal(x + 20, y - 12, 9)}</g>`;
-    nodes += `<g>${n}<text x="${x}" y="${y + 26}" text-anchor="middle" font-family="Atkinson Hyperlegible Mono, ui-monospace, monospace" font-size="12" letter-spacing="-0.6" fill="#FFF4EA" opacity=".8">${MON3[m]}</text></g>`;
+  const X0 = 600, X1 = 1290, xf = X0 + (X1 - X0) * fx, P = x => pathY(x, X0, X1), yf = P(xf);
+  const bg = ['#4E1220', '#561524', '#5E1827', '#661B2B'];
+  let land = '';
+  // far-to-near hill layers, each shaded with many parallel cream contour lines
+  for (let k = 0; k < 4; k++) {
+    const top = x => ridgeY(x, k);
+    land += `<path d="${polyline(top, -20, 1420, 8)}L1420 440L-20 440Z" fill="${bg[k]}"/>`;
+    const n = 14 + k * 2;
+    for (let i = 0; i < n; i++) {
+      const off = i * (5 + k), sc = 1 - i * .035, op = (.6 - i * (.5 / n)) * (.75 + k * .15);
+      land += `<path class="contour" style="animation-delay:${(k * .25 + i * .03).toFixed(2)}s" d="${polyline(x => top(x) * sc + (1 - sc) * 440 + off, -20, 1420, 8)}" fill="none" stroke="#FFF4EA" stroke-width="${k === 3 ? .9 : .7}" opacity="${op.toFixed(3)}"/>`;
+    }
   }
-  const reached = f >= 1;
-  const art = `<svg class="hero-art" viewBox="0 0 1200 420" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-    <g filter="url(#airbrush)" opacity=".55"><ellipse cx="1000" cy="130" rx="230" ry="150" fill="#A3285E"/><ellipse cx="760" cy="380" rx="420" ry="90" fill="#3A0D14"/></g>
-    ${laceBand(0, 1200, 0, 1, '#FFF4EA', 30)}
-    ${twinkles(30, 1200, 420, 7, 300)}
-    <g transform="translate(1040 190)">${reached ? `<g class="glowy">${fuzzyLily(0, 0, 70, '#F7D6DE', '#6B1E2A', { anim:2 })}</g>` : `<g class="target-lily">${xstitch('rose', 0, 0, 7, '#FFF4EA')}</g>`}</g>
-    ${stitchRun(X0, X1, vy, 'rgba(255,244,234,.28)', 14)}
-    ${fx > 0 ? stitchRun(X0, xf, vy, '#F2A7C3', 9, .3) : ''}
-    ${nodes}
-    <g class="orb-wrap"><circle class="orb" cx="${xf}" cy="${vy(xf)}" r="26" fill="url(#orbg)"/><circle cx="${xf}" cy="${vy(xf)}" r="5" fill="#FFF4D6"/>
-      ${g ? `<g class="pct"><rect x="${xf - 36}" y="${vy(xf) - 78}" width="72" height="32" rx="16" fill="#C9442A"/><text x="${xf}" y="${vy(xf) - 56}" text-anchor="middle" font-family="Fiyona Test, Georgia, serif" font-weight="400" font-size="21" letter-spacing="-1.9" fill="#FFF8EE">${Math.round(f * 100)}%</text></g>` : ''}</g>
-    <rect width="1200" height="420" filter="url(#grain)" opacity=".5"/>
+  // the goal slope: rises toward December, drawn the same way, nearest of all
+  land += `<path d="${polyline(P, X0 - 140, 1420, 6)}L1420 440L${X0 - 140} 440Z" fill="#6E1E2F"/>`;
+  for (let i = 0; i < 18; i++) { const off = 4 + i * 5.5; land += `<path class="contour" style="animation-delay:${(1 + i * .03).toFixed(2)}s" d="${polyline(x => P(x) + off + i * i * .12, X0 - 140, 1420, 6)}" fill="none" stroke="#FFF4EA" stroke-width=".8" opacity="${(.5 - i * .025).toFixed(3)}"/>`; }
+  land += `<path d="${polyline(P, X0 - 140, 1420, 6)}" fill="none" stroke="#FFF4EA" stroke-width="1.6" opacity=".9"/>`;
+  // month ticks along the slope
+  let ticks = '';
+  for (let m = 0; m < 12; m++) {
+    const x = X0 + (X1 - X0) * (m + 1) / 12, y = P(x), gr = g ? monthGrowth(m) : -1, xl = X0 + (X1 - X0) * (m + .5) / 12;
+    ticks += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${gr >= 1 ? 4 : 2.6}" fill="${gr >= 1 ? '#F2A7C3' : '#FFF4EA'}" opacity="${gr < 0 ? .45 : .9}"/>`;
+    if (gr >= 1) ticks += `<g class="stamp-in" style="animation-delay:${1.6 + m * .1}s">${waxSeal(x + 12, y - 16, 7)}</g>`;
+    ticks += `<text x="${xl.toFixed(1)}" y="${(P(xl) + 26).toFixed(1)}" text-anchor="middle" font-family="Atkinson Hyperlegible Mono, ui-monospace, monospace" font-size="12" letter-spacing="-0.6" fill="#FFF4EA" opacity=".7">${MON3[m]}</text>`;
+  }
+  // target star on the summit, on a dotted arc
+  const sx = X1 + 30, sy = P(X1) - 58, reached = f >= 1;
+  const sky = `<path d="M${X0 - 40} ${P(X0) - 90}Q${(X0 + X1) / 2} 10 ${sx - 40} ${sy - 10}" fill="none" stroke="#FFF4EA" stroke-width="1.2" stroke-dasharray="1 7" stroke-linecap="round" opacity=".55"/>
+    <circle cx="${sx}" cy="${sy}" r="70" fill="url(#orbg)" opacity="${reached ? .9 : .45}" class="breathe"/>
+    <path class="twinkle" d="${sparkle(sx, sy, 30, 4)}" fill="${reached ? '#FFD27A' : '#F2A7C3'}"/>
+    <path d="${sparkle(sx, sy, 12, 4)}" fill="#FFF8EE" transform="rotate(45 ${sx} ${sy})"/>
+    <line x1="${sx}" y1="${sy + 32}" x2="${sx}" y2="${P(X1)}" stroke="#FFF4EA" stroke-width="1" opacity=".5"/>`;
+  // walked path: glowing blush thread up to today's value
+  const walked = fx > 0 ? `<path d="${polyline(P, X0, xf, 4)}" fill="none" stroke="#F2A7C3" stroke-width="10" opacity=".25" filter="url(#airbrush)"/>
+    <path class="draw" pathLength="1" d="${polyline(P, X0, xf, 4)}" fill="none" stroke="#F7C6D6" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="${polyline(P, X0, xf, 4)}" fill="none" stroke="#FFF8EE" stroke-width="1" stroke-dasharray="4 5" opacity=".9"/>` : '';
+  const marker = `<g class="orb-wrap"><circle class="orb" cx="${xf}" cy="${yf}" r="24" fill="url(#orbg)"/><circle cx="${xf}" cy="${yf}" r="5" fill="#FFF8EE"/>
+    ${g ? `<g class="pct"><line x1="${xf}" y1="${yf - 8}" x2="${xf}" y2="${yf - 40}" stroke="#FFF8EE" stroke-width="1" opacity=".7"/><rect x="${xf - 34}" y="${yf - 72}" width="68" height="30" rx="15" fill="#FFF8EE"/><text x="${xf}" y="${yf - 51}" text-anchor="middle" font-family="Atkinson Hyperlegible Mono, ui-monospace, monospace" font-size="15" letter-spacing="-0.75" fill="#5A1620">${Math.round(f * 100)}%</text></g>` : ''}</g>`;
+  const art = `<svg class="hero-art${narrow ? ' narrow' : ''}" viewBox="${narrow ? '560 60 860 380' : '0 0 1400 420'}" preserveAspectRatio="${narrow ? 'xMidYMax meet' : 'xMaxYMax slice'}" aria-hidden="true">
+    <defs><linearGradient id="hfade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".36" stop-color="#fff" stop-opacity=".4"/><stop offset=".5" stop-color="#fff" stop-opacity="1"/></linearGradient><mask id="hmask"><rect width="1400" height="440" fill="url(#hfade)"/></mask></defs>
+    <rect width="1400" height="440" fill="#3E0E19"/>
+    ${twinkles(12, 1400, 420, 7, 180).replace(/<path/g, '<path opacity=".8"')}
+    <g mask="url(#hmask)">${land}</g>${sky}${ticks}${walked}${marker}
+    <rect width="1400" height="440" filter="url(#grain)" opacity=".35"/>
   </svg>`;
-  return `<section class="hero" aria-label="2027 progress">${art}<canvas class="fx" data-fx="stars" aria-hidden="true"></canvas><div class="hero-copy">${copy}</div></section>`;
+  return `<section class="hero${tall ? ' hero-tall' : ''}" aria-label="2027 progress">${art}<canvas class="fx" data-fx="stars" aria-hidden="true"></canvas><div class="hero-copy">${copy}</div></section>`;
 }
 function heroMonth(m) {
   const g = G(), gr = g ? monthGrowth(m) : -1, sc = SCENE[m], sketch = gr < 0, gv = Math.max(0, gr);
@@ -1036,10 +1116,12 @@ function heroMonth(m) {
 
 function heroYearCopy(extra = '') {
   const g = G(), cur = g ? current() : null;
-  return `<div class="kicker">Life planner · Ease</div><div class="hero-title">2027<span>.</span></div>
+  return `<div class="kicker">Life planner · Ease</div><div class="hero-title">2027</div>
     ${g ? `<p class="hero-goal">${esc(g.title)}</p><p class="hero-nums"><b>${fmtNum(cur)}</b> / ${fmtNum(g.target)}</p>` : '<p class="hero-goal">Set one goal and watch the vine grow toward it.</p>'}${extra}`;
 }
 /* particles on a canvas; stop themselves when the canvas leaves the page */
+let heroNarrow = window.matchMedia('(max-width: 700px)').matches;
+window.addEventListener('resize', () => { const n = window.matchMedia('(max-width: 700px)').matches; if (n !== heroNarrow) { heroNarrow = n; if (document.querySelector('.hero:not(.hero-month)')) render(); } });
 function startFx(cv) {
   const type = cv.dataset.fx, col = cv.dataset.col || '#FFF4EA';
   const ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1235,16 +1317,16 @@ function viewGoal() {
   const done = goalOccs().filter(x => isDone(x.e, x.o));
   const anim = animateFrom != null && !reduced();
   const growM = sortedResults().length ? monthOf(toIdx(sortedResults().slice(-1)[0].date)) : -1;
-  const plates = MONTHS.map((n, m) => `<figure>${plate(m, monthGrowth(m), { label:false, anim:anim && m === growM })}<figcaption>${MON3[m]}</figcaption></figure>`).join('');
   const tickF = S.targets && REF >= 0 ? frac(S.targets[monthOf(REF)]) : null;
-  return `${heroYear(heroYearCopy())}<div class="ghero"><div>
-      <div class="kicker">Goal for 31 December 2027</div><h1>${esc(g.title)}</h1>
-      ${S.note ? `<p class="script" style="font-size:26px;margin:6px 0">${esc(S.note)}</p>` : ''}
+  const gcopy = `<div class="ghero">
+      <div class="kicker">Goal for 31 December 2027</div><h1 class="hero-h">${esc(g.title)}</h1>
+      ${S.note ? `<p class="hero-goal">${esc(S.note)}</p>` : ''}
       <div class="nums"><div><span class="kicker">Started at</span><b>${fmtNum(g.start)}</b></div><div><span class="kicker">Now</span><b>${fmtNum(cur)}</b></div><div><span class="kicker">Target</span><b>${fmtNum(g.target)}</b></div>${falling ? '<div><span class="kicker">Direction</span><b>↓ lower</b></div>' : ''}</div>
       <div class="prog${anim ? ' anim' : ''}" role="progressbar" aria-label="Progress to target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(f * 100)}"><i style="width:${w(prevF)}" data-to="${w(f)}"></i>${tickF != null ? `<span class="tick" style="left:${w(tickF)}" title="Target for end of ${MONTHS[monthOf(REF)]}"></span>` : ''}</div>
-      <p class="muted" style="margin:6px 0 0">${over ? `<b class="goalmark">${icon('bloom')} You passed your target by ${fmtNum(Math.abs(cur - g.target))}.</b> Extra blooms appear on the plates.` : `${Math.round(Math.max(0, f) * 100)}% of the way · ${fmtNum(Math.abs(g.target - cur))} to go`}</p>
-      <div class="row" style="margin-top:12px"><button class="btn goal" data-action="log">${icon('bloom')} Log a result</button><button class="btn" data-action="suggest">${S.targets ? 'Re-suggest month targets' : 'Review month targets'}</button><button class="btn ghost" data-action="goal-setup">Edit goal</button></div>
-    </div><div class="card lace-card">${CORNER}<div class="kicker" style="margin-bottom:10px">Twelve stamps · a lily grows only when you log a result · a seal means the month hit its target</div><div class="plates">${plates}</div></div></div>
+      <p class="gmsg">${over ? `<b>${icon('bloom')} You passed your target by ${fmtNum(Math.abs(cur - g.target))}.</b>` : `${Math.round(Math.max(0, f) * 100)}% of the way · ${fmtNum(Math.abs(g.target - cur))} to go`}</p>
+      <div class="row" style="margin-top:14px"><button class="btn goal" data-action="log">${icon('bloom')} Log a result</button><button class="btn hero-btn" data-action="suggest">${S.targets ? 'Re-suggest month targets' : 'Review month targets'}</button><button class="btn hero-btn" data-action="goal-setup">Edit goal</button></div>
+    </div>`;
+  return `${heroYear(gcopy, true)}
     <div class="cols3">
       <section class="card"><h3>${icon('task')} Planned work <span class="pill">${planned.length}</span></h3><p class="muted" style="font-size:13px;margin:4px 0 0">Goal actions on your calendar that aren't done yet.</p>
         <ul class="list">${planned.slice(0, 6).map(x => `<li><span class="mono" style="width:70px">${dom(x.o.s)} ${MON3[monthOf(x.o.s)]}</span><span class="t">${esc(x.e.title)}</span><button class="iconbtn" data-action="toggle-done" data-id="${x.e.id}" data-k="${x.o.k}" aria-label="Mark ${esc(x.e.title)} done">${icon('check')}</button></li>`).join('') || '<li class="muted">Nothing planned yet.</li>'}</ul></section>
@@ -1253,9 +1335,9 @@ function viewGoal() {
       <section class="card"><h3>${icon('bloom')} Actual results <span class="pill goal">${S.results.length}</span></h3><p class="muted" style="font-size:13px;margin:4px 0 0">What actually changed your number. Correct any entry.</p>
         <ul class="list">${sortedResults().slice(-8).reverse().map(r => `<li><span class="mono" style="width:70px">${dom(toIdx(r.date))} ${MON3[monthOf(toIdx(r.date))]}</span><span class="t">${r.mode === 'set' ? 'Total set to ' : (r.value >= 0 ? '+' : '')}${fmtNum(r.value)}${r.note ? ` · ${esc(r.note)}` : ''}${r.history && r.history.length ? ' <span class="pill">corrected</span>' : ''}</span><button class="btn small" data-action="log" data-id="${r.id}">Correct</button></li>`).join('') || '<li class="muted">No results logged yet.</li>'}</ul></section>
     </div>
-    <h2 class="title-script" style="font-size:44px;margin:14px 0 0">Month by month</h2>${FLOURISH}<div style="height:12px"></div>
+    <h2 class="ledger-h">Month by month</h2>
     ${S.targets ? '' : `<div class="card" style="margin-bottom:14px"><p style="margin:0 0 10px">No month targets yet. The planner can suggest 12 month-end totals, weighted by how busy each month is. You review and edit them before anything is saved.</p><button class="btn primary" data-action="suggest">Suggest month targets</button></div>`}
-    <div class="mcards">${MONTHS.map((n, m) => goalMonthCard(m)).join('')}</div>`;
+    <div class="ledger"><div class="lrow lhead" aria-hidden="true"><span>Month</span><span>Target by month end</span><span>Actual</span><span>One priority</span><span>Next unfinished action</span></div>${MONTHS.map((n, m) => goalMonthCard(m)).join('')}</div>`;
 }
 function weeksOf(m) { const out = []; const ms = mStart(m); if (m === 0 && dow(ms) !== 0) out.push(ms - dow(ms)); for (let d = ms; d <= mEnd(m); d++) if (dow(d) === 0) out.push(d); return out; }
 function goalMonthCard(m) {
@@ -1263,14 +1345,14 @@ function goalMonthCard(m) {
   const cnt = goalOccs(ms, me).length, nx = nextInMonth(m);
   const actual = ms <= T || S.results.some(r => toIdx(r.date) >= ms && toIdx(r.date) <= me) ? valueAt(me) : null;
   const checks = weeksOf(m).map(w => { const c = M.checks[w] || {}; return `<li><input type="checkbox" aria-label="Checkpoint done, week of ${fmtShort(w)}" data-check="${m}" data-w="${w}" ${c.done ? 'checked' : ''}><input class="field" type="text" placeholder="Week of ${w < 0 ? '28 Dec' : dom(w) + ' ' + MON3[monthOf(w)]}" value="${esc(c.text || '')}" data-checktext="${m}" data-w="${w}" aria-label="Checkpoint for week of ${fmtShort(w)}"></li>`; }).join('');
-  return `<section class="card mcard${cnt ? '' : ' nogoal'}" aria-label="${MONTHS[m]}">
-    <header>${plate(m, monthGrowth(m), { label:false })}<div style="flex:1"><h3><button class="btn ghost" style="padding:0;min-height:0;font:inherit" data-action="open-month" data-m="${m}">${MONTHS[m]}</button></h3>
-      ${cnt ? `<span class="pill goal">${icon('goal')} ${cnt} goal action${cnt > 1 ? 's' : ''}</span>` : `<span class="pill warn">${icon('warn')} No time set aside</span>`}</div></header>
-    <div class="grid2" style="gap:8px"><div><label for="tg${m}">Target by ${daysIn(m)} ${MON3[m]}</label><input id="tg${m}" class="field" type="number" step="any" data-target="${m}" value="${S.targets ? S.targets[m] : ''}" placeholder="—"></div>
-      <div><label>Actual</label><div style="padding:8px 0;font-weight:700">${actual == null ? '<span class="muted">later</span>' : fmtNum(actual)}</div></div></div>
-    <div><label for="pr${m}">One priority</label><input id="pr${m}" class="field" type="text" data-mfield="priority" data-m="${m}" value="${esc(M.priority)}" placeholder="e.g. Finish the Etsy shop"></div>
-    <div><label>Next unfinished action</label>${nx ? `<div class="row" style="gap:6px"><span class="goalmark">${icon('goal')}</span><span style="flex:1">${esc(nx.e.title)} <span class="muted">· ${fmtShort(nx.o.s)}</span></span></div>` : `<div class="row" style="gap:6px"><span class="muted" style="flex:1">None planned</span><button class="btn small" data-action="day" data-d="${Math.max(ms, Math.min(me, REF))}" data-goal="1">Add goal time</button></div>`}</div>
-    <details><summary style="font-weight:600;font-size:13px;cursor:pointer">Weekly checkpoints</summary><ul class="checks" style="margin-top:6px">${checks}</ul></details>
+  const nDone = weeksOf(m).filter(w => (M.checks[w] || {}).done).length;
+  return `<section class="mcard lrow${cnt ? '' : ' nogoal'}" aria-label="${MONTHS[m]}">
+    <div class="lm"><button class="lname" data-action="open-month" data-m="${m}">${MONTHS[m]}</button>${cnt ? `<span class="lcount">${icon('goal')} ${cnt} action${cnt > 1 ? 's' : ''}</span>` : `<span class="lcount warn">${icon('warn')} No time set aside</span>`}</div>
+    <div><input id="tg${m}" class="field num" type="number" step="any" data-target="${m}" value="${S.targets ? S.targets[m] : ''}" placeholder="—" aria-label="Target by ${daysIn(m)} ${MON3[m]}"></div>
+    <div class="lact">${actual == null ? '<span class="muted">—</span>' : fmtNum(actual)}</div>
+    <div><input id="pr${m}" class="field" type="text" data-mfield="priority" data-m="${m}" value="${esc(M.priority)}" placeholder="Add one" aria-label="One priority for ${MONTHS[m]}"></div>
+    <div class="lnext">${nx ? `<span>${esc(nx.e.title)} <span class="muted">· ${fmtShort(nx.o.s)}</span></span>` : `<button class="btn small" data-action="day" data-d="${Math.max(ms, Math.min(me, REF))}" data-goal="1">Add goal time</button>`}</div>
+    <details class="lchecks"><summary>Weekly checkpoints <span class="muted">${nDone}/${weeksOf(m).length}</span></summary><ul class="checks">${checks}</ul></details>
   </section>`;
 }
 
@@ -1730,7 +1812,7 @@ function onPointerUp() {
   } else if (!d.active) { openEditor(d.id); }
   else render();
 }
-function focusChip(id) { requestAnimationFrame(() => { const c = $(`[data-drag="${id}"]`); if (c) c.focus(); }); }
+function focusChip(id) { const c = $(`[data-drag="${id}"]`); if (c) c.focus({ preventScroll:true }); }
 function onChipKey(ev) {
   const chip = ev.target.closest('[data-drag]'); if (!chip) return;
   const keys = { ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7 };
