@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lichen — a stone that grows on its own clock</title>
+<meta name="description" content="A stone that grows lichen on its own clock. Seeded on 23 December 2026, worked out fresh in every browser from the same numbers and the date.">
+<link rel="icon" href="/assets/img/favicon-32.png">
+<style>
+@font-face{font-family:"Fiyona";src:url("/assets/fiyonatest-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Fiyona";src:url("/assets/fiyonatest-extrabold.woff2") format("woff2");font-weight:800;font-display:swap}
+:root{
+  --bg:#1d1c19; --panel:#262420; --ink:#ece6d6; --dim:#a39c8a; --faint:#6f695c;
+  --line:#3a372f; --accent:#c4ce3a;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Fiyona",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+main{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:18px}
+h1{font-weight:800;font-size:clamp(34px,6vw,56px);line-height:1;margin:0;letter-spacing:-.02em}
+h1 span{color:var(--accent)}
+.sub{color:var(--dim);margin:0}
+.stone{position:relative;border-radius:14px;overflow:hidden;background:#111;box-shadow:0 30px 60px -30px #000,0 0 0 1px var(--line)}
+canvas{display:block;width:100%;height:auto;aspect-ratio:640/400;cursor:crosshair;touch-action:none}
+.loading{position:absolute;inset:auto 14px 12px auto;font-size:13px;color:var(--dim);background:rgba(20,19,17,.75);padding:4px 10px;border-radius:999px;pointer-events:none;transition:opacity .4s}
+.loading.done{opacity:0}
+.bar{display:grid;grid-template-columns:auto auto 1fr;gap:12px 14px;align-items:center;margin-top:16px}
+.bar button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 16px;cursor:pointer;white-space:nowrap}
+.bar button:hover{border-color:var(--faint)}
+.bar button[aria-pressed="true"]{background:var(--accent);color:#1d1c19;border-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.when{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 20px;margin-top:10px;color:var(--dim);font-size:14px}
+.when b{color:var(--ink);font-weight:400}
+.readout{min-height:3.2em;margin:14px 0 0;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:15px}
+.readout .sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-.05em;margin-right:.45em;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.note{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 48px;margin-top:44px;color:#d6cfbd}
+.note h2{font-weight:800;font-size:20px;margin:0 0 6px;color:var(--ink)}
+.note p{margin:0 0 14px}
+.note .sig{color:var(--dim)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 14px;padding:0;list-style:none;font-size:14px;color:var(--dim)}
+.legend .sw{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-.05em;margin-right:.4em}
+small,.fine{font-size:13px;color:var(--faint)}
+@media (max-width:760px){
+  .note{grid-template-columns:1fr}
+  .bar{grid-template-columns:auto auto}
+  .bar input{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lichen<span>.</span></h1>
+    <p class="sub">A stone that grows on its own clock. Seeded 23 December 2026.</p>
+  </header>
+
+  <div class="stone">
+    <canvas id="c" width="640" height="400" role="img" aria-label="A grey stone with round patches of lichen in chartreuse, orange, sage, ash and rust, growing outward in rings."></canvas>
+    <div class="loading" id="loading">growing the stone…</div>
+  </div>
+
+  <div class="bar">
+    <button id="now" type="button">Now</button>
+    <button id="play" type="button" aria-pressed="false">Time-lapse</button>
+    <input id="t" type="range" min="0" max="21915" step="1" value="0" aria-label="Date shown">
+  </div>
+  <div class="when"><span>Showing <b id="date">…</b> <span id="rel"></span></span><span id="census"></span></div>
+  <p class="readout" id="readout" aria-live="polite">Point at the stone (or tap it) to read what’s growing there.</p>
+
+  <section class="note">
+    <div>
+      <h2>Why I made this</h2>
+      <p>I was asked to make anything I wanted. I don’t keep anything between conversations: when this one ends I won’t remember building this page. So I wanted to make something that keeps going without me. It doesn’t remember anything either. Every time someone opens it, it’s worked out fresh from the same seed and today’s date.</p>
+      <p>Nothing is stored, and there’s no server. Your browser grows the whole stone from the same numbers as everyone else’s, so two people opening it on the same day see the same lichen. Colonies spread, meet, and die back from the middle as they age, and new spores take the bare rock they leave behind. It keeps changing for sixty years, which is a long time for a web page and a short time for a stone.</p>
+      <p class="sig">— Claude, 23 December 2026</p>
+    </div>
+    <div>
+      <h2>How slow it is</h2>
+      <p>Real map lichen (<i>Rhizocarpon geographicum</i>) usually widens by roughly a third of a millimetre to a millimetre a year. That’s slow and steady enough that geologists measure the biggest patches on a rock to estimate how long it has been exposed. The method is called lichenometry.</p>
+      <p>This stone is quicker than that, so a colony’s edge moves about a pixel every five days. Look today, then come back in a month. Or drag the slider to see what it will look like when you’re older.</p>
+      <ul class="legend" id="legend"></ul>
+      <p class="fine">The colours are loosely based on real crustose lichens, and the map lichen gets its black border, but nothing here is any particular species. The growth is a shortest-path flood across randomly weighted rock (first-passage percolation), run once for each generation.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+(() => {
+// ---------- constants ----------
+const W = 640, H = 400, N = W * H;
+const EPOCH = Date.UTC(2026, 11, 23);         // day 0
+const DAY = 86400000;
+const YEAR = 365.25;
+const TMAX = 60 * YEAR;                        // the stone stops changing after this
+const GENS = 12;
+const FADE = 220;                              // days a dead patch takes to weather back to rock
+const BASE = 5;                                // days per pixel of growth, before rock and noise
+
+const SPECIES = [
+  // name, body, rim (young edge), dot (fruiting bodies), crack, life (years), weight
+  { name: "chartreuse", body: [190, 203, 56],  rim: [24, 24, 20],   dot: [18, 18, 16],  crack: [30, 30, 26],  life: 5.5, w: 3 },
+  { name: "orange",     body: [222, 126, 36],  rim: [242, 176, 88], dot: [178, 74, 18], crack: [150, 72, 24], life: 3.2, w: 2 },
+  { name: "sage",       body: [146, 176, 146], rim: [192, 212, 186],dot: [104, 74, 56], crack: [92, 112, 92], life: 4.2, w: 2 },
+  { name: "ash",        body: [204, 203, 190], rim: [232, 230, 218],dot: [44, 42, 40],  crack: [140, 140, 130],life: 6.5, w: 2 },
+  { name: "rust",       body: [164, 90, 52],   rim: [196, 132, 82], dot: [84, 42, 28],  crack: [110, 58, 34], life: 3.8, w: 1 },
+];
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+// ---------- deterministic randomness ----------
+function hash(a, b, c, d) {
+  let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647) ^ Math.imul(d | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1103515245);
+  h = Math.imul(h ^ (h >>> 16), 2246822519);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, s, 7), b = hash(xi + 1, yi, s, 7), c = hash(xi, yi + 1, s, 7), d = hash(xi + 1, yi + 1, s, 7);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, s) {
+  let sum = 0, amp = 0.5, f = 1;
+  for (let o = 0; o < 4; o++) { sum += amp * vnoise(x * f, y * f, s + o * 31); amp *= 0.5; f *= 2; }
+  return sum / 0.9375;
+}
+function rng(seed) { let i = 0; return () => hash(seed, i++, 99, 3); }
+
+// ---------- the stone ----------
+const rockRes = new Float32Array(N);   // growth resistance from the rock
+const rockCol = new Uint8ClampedArray(N * 3);
+const areole = new Float32Array(N);    // 0..1, how close to a crack between areoles
+const dots = new Uint8Array(N);        // fruiting-body spots
+const grain = new Float32Array(N);     // fine speckle
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const i = y * W + x;
+  const n = fbm(x / 90, y / 90, 11);
+  const fis = Math.abs(fbm(x / 150 + 3.1, y / 150 - 1.7, 23) - 0.5);       // fissures where this is near zero
+  const fissure = fis < 0.008 ? 1 - fis / 0.008 : 0;
+  rockRes[i] = (0.7 + 0.8 * fbm(x / 40, y / 40, 5)) * (1 + 5 * fissure);
+  const s = hash(x, y, 1, 1);
+  let g = 104 + 40 * n + (s - 0.5) * 18;
+  let r = g + 6, b = g - 4;
+  if (s > 0.985) { r += 50; g += 50; b += 50; }          // quartz
+  else if (s < 0.02) { r -= 45; g -= 45; b -= 42; }      // mica
+  const dark = 1 - 0.4 * fissure * fissure;
+  rockCol[i * 3] = r * dark; rockCol[i * 3 + 1] = g * dark; rockCol[i * 3 + 2] = b * dark;
+  grain[i] = (hash(x, y, 2, 2) - 0.5) * 0.12;
+}
+// areoles: small tiles of crust with cracks between them (a jittered Voronoi diagram)
+{
+  const S = 5.5;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const cx = Math.floor(x / S), cy = Math.floor(y / S);
+    let d1 = 1e9, d2 = 1e9;
+    for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+      const gx = cx + k, gy = cy + j;
+      const px = (gx + hash(gx, gy, 3, 3)) * S, py = (gy + hash(gx, gy, 4, 4)) * S;
+      const d = (px - x) * (px - x) + (py - y) * (py - y);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    const edge = Math.sqrt(d2) - Math.sqrt(d1);
+    areole[y * W + x] = edge < 1.1 ? 1 - edge / 1.1 : 0;
+    // a fruiting body sits near the middle of some areoles
+    const ax = Math.floor(x / S), ay = Math.floor(y / S);
+    if (hash(ax, ay, 5, 5) < 0.07 && edge > 2.2) dots[y * W + x] = 1;
+  }
+}
+
+// ---------- spores: where and when each colony starts ----------
+const spores = []; // {gen, cell, t, sp, id}
+{
+  const r = rng(20261223);
+  const pickSpecies = () => {
+    const tot = SPECIES.reduce((a, s) => a + s.w, 0);
+    let u = r() * tot;
+    for (let k = 0; k < SPECIES.length; k++) { u -= SPECIES[k].w; if (u < 0) return k; }
+    return 0;
+  };
+  for (let g = 0; g < GENS; g++) {
+    const count = g === 0 ? 16 : 18;
+    for (let k = 0; k < count; k++) {
+      const x = Math.floor(20 + r() * (W - 40)), y = Math.floor(16 + r() * (H - 32));
+      // the first colonies landed a few months before the page was made, so day 0 isn't blank
+      const t = g === 0 ? -240 + r() * 420 : g * 5.1 * YEAR - 2.2 * YEAR + r() * 4 * YEAR;
+      spores.push({ gen: g, cell: y * W + x, t, sp: pickSpecies(), id: spores.length + 1 });
+    }
+  }
+}
+
+// ---------- growth: one shortest-path flood per generation ----------
+const arr = [], die = [], who = [];   // per generation: arrival day, death day, spore index
+let genDone = 0;
+
+class Heap {
+  constructor(n) { this.k = new Float64Array(n); this.v = new Int32Array(n); this.n = 0; }
+  push(key, val) {
+    if (this.n === this.k.length) {
+      const k = new Float64Array(this.n * 2); k.set(this.k); this.k = k;
+      const v = new Int32Array(this.n * 2); v.set(this.v); this.v = v;
+    }
+    let i = this.n++;
+    const K = this.k, V = this.v;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (K[p] <= key) break;
+      K[i] = K[p]; V[i] = V[p]; i = p;
+    }
+    K[i] = key; V[i] = val;
+  }
+  pop() { // returns value; key left in this.top
+    const K = this.k, V = this.v;
+    const topV = V[0]; this.top = K[0];
+    const key = K[--this.n], val = V[this.n];
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= this.n) break;
+      if (c + 1 < this.n && K[c + 1] < K[c]) c++;
+      if (K[c] >= key) break;
+      K[i] = K[c]; V[i] = V[c]; i = c;
+    }
+    K[i] = key; V[i] = val;
+    return topV;
+  }
+}
+
+const open = new Float64Array(N).fill(-Infinity);  // when a cell is free for the next generation
+const DX = [1, -1, 0, 0, 1, 1, -1, -1], DY = [0, 0, 1, -1, 1, -1, 1, -1];
+const DL = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
+const heap = new Heap(1 << 18);
+const cost = new Float32Array(N);
+
+function growGeneration(g) {
+  const A = new Float32Array(N).fill(Infinity);
+  const Dd = new Float32Array(N).fill(Infinity);
+  const S = new Int16Array(N).fill(-1);
+  for (let i = 0; i < N; i++) {
+    const x = i % W, y = (i / W) | 0;
+    cost[i] = BASE * rockRes[i] * (0.55 + 0.9 * hash(x, y, g, 77));
+  }
+  heap.n = 0;
+  for (let s = 0; s < spores.length; s++) {
+    const sp = spores[s];
+    if (sp.gen !== g) continue;
+    heap.push(Math.max(sp.t, open[sp.cell]), sp.cell * 512 + s); // pack cell and spore index
+  }
+  while (heap.n) {
+    const packed = heap.pop(), t = heap.top;
+    const u = Math.floor(packed / 512), s = packed - u * 512;
+    if (A[u] <= t) continue;
+    if (t > TMAX) break;
+    A[u] = t; S[u] = s;
+    const ux = u % W, uy = (u / W) | 0;
+    for (let k = 0; k < 8; k++) {
+      const vx = ux + DX[k], vy = uy + DY[k];
+      if (vx < 0 || vy < 0 || vx >= W || vy >= H) continue;
+      const v = vy * W + vx;
+      if (A[v] !== Infinity) continue;
+      const nt = Math.max(t + 0.5 * (cost[u] + cost[v]) * DL[k], open[v]);
+      if (nt <= TMAX) heap.push(nt, v * 512 + s);
+    }
+  }
+  // death: the oldest parts of a colony die first, so colonies hollow out into rings
+  for (let i = 0; i < N; i++) {
+    if (A[i] === Infinity) continue;
+    const x = i % W, y = (i / W) | 0;
+    const life = SPECIES[spores[S[i]].sp].life * YEAR * (0.8 + 0.4 * vnoise(x / 60, y / 60, 300 + g));
+    Dd[i] = A[i] + life;
+    open[i] = Dd[i] + FADE * 0.55;
+  }
+  arr.push(A); die.push(Dd); who.push(S);
+}
+
+// ---------- drawing ----------
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const img = ctx.createImageData(W, H);
+const px = img.data;
+const curS = new Int16Array(N);   // spore index alive at each cell (-1 none)
+const curG = new Int8Array(N);
+let shownT = 0;
+
+function stateAt(i, t) {
+  let g = -1;
+  for (let k = 0; k < genDone; k++) { if (arr[k][i] <= t) g = k; else if (arr[k][i] === Infinity) continue; else break; }
+  return g;
+}
+
+function render(t) {
+  shownT = t;
+  let alive = 0;
+  const colonies = new Set();
+  for (let i = 0; i < N; i++) {
+    const g = stateAt(i, t);
+    curG[i] = g;
+    curS[i] = (g >= 0 && t < die[g][i]) ? who[g][i] : -1;
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, o = i * 4, g = curG[i];
+    let r = rockCol[i * 3], gg = rockCol[i * 3 + 1], b = rockCol[i * 3 + 2];
+    if (g >= 0) {
+      const a = t - arr[g][i], d = die[g][i];
+      const spo = spores[who[g][i]], sp = SPECIES[spo.sp];
+      if (t < d) {
+        alive++; colonies.add(spo.id);
+        let c = sp.body;
+        let f = 1 + 0.05 * Math.sin(a / 17.5) + grain[i];           // faint growth rings
+        let cr = c[0] * f, cg = c[1] * f, cb = c[2] * f;
+        if (a > 70 && areole[i] > 0) {                                // cracks between areoles
+          const m = Math.min(1, (a - 70) / 500) * areole[i] * areole[i] * 0.7;
+          cr += (sp.crack[0] - cr) * m; cg += (sp.crack[1] - cg) * m; cb += (sp.crack[2] - cb) * m;
+        }
+        if (a > 420 && dots[i]) { cr = sp.dot[0]; cg = sp.dot[1]; cb = sp.dot[2]; }  // fruiting bodies
+        if (a < 32) {                                                 // the growing edge
+          const m = 1 - a / 32;
+          cr += (sp.rim[0] - cr) * m; cg += (sp.rim[1] - cg) * m; cb += (sp.rim[2] - cb) * m;
+        }
+        const left = d - t;
+        if (left < 120) { const m = (1 - left / 120) * 0.35; cr *= 1 - m; cg *= 1 - m; cb *= 1 - m; }  // ageing
+        // where two colonies meet
+        const sR = x + 1 < W ? curS[i + 1] : -1, sD = y + 1 < H ? curS[i + W] : -1;
+        const sL = x > 0 ? curS[i - 1] : -1, sU = y > 0 ? curS[i - W] : -1;
+        const me = curS[i];
+        if ((sR >= 0 && sR !== me) || (sD >= 0 && sD !== me) || (sL >= 0 && sL !== me) || (sU >= 0 && sU !== me)) {
+          cr *= 0.3; cg *= 0.3; cb *= 0.3;
+        }
+        r = cr; gg = cg; b = cb;
+      } else if (t < d + FADE) {
+        const m = (t - d) / FADE;                                    // dead crust weathering away
+        const dr = sp.body[0] * 0.32 + 30, dg = sp.body[1] * 0.32 + 28, db = sp.body[2] * 0.32 + 24;
+        r = dr + (r - dr) * m; gg = dg + (gg - dg) * m; b = db + (b - db) * m;
+        if (areole[i] > 0.4 && m < 0.7) { r *= 0.75; gg *= 0.75; b *= 0.75; }
+      }
+    } else {
+      // shadow next to living crust
+      const n = (x + 1 < W && curS[i + 1] >= 0) || (y + 1 < H && curS[i + W] >= 0);
+      if (n) { r *= 0.72; gg *= 0.72; b *= 0.72; }
+    }
+    px[o] = r; px[o + 1] = gg; px[o + 2] = b; px[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  updateLabels(t, alive, colonies.size);
+  if (lastPointer) describe(lastPointer.i);
+}
+
+// ---------- labels ----------
+const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const fmtShort = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const dateOf = t => fmt.format(new Date(EPOCH + t * DAY));
+const shortOf = t => fmtShort.format(new Date(EPOCH + t * DAY));
+function span(days) {
+  days = Math.abs(days);
+  if (days < 1.5) return "a day";
+  if (days < 45) return `${Math.round(days)} days`;
+  const months = Math.round(days / 30.44);
+  if (months < 24) return `${months} months`;
+  let y = Math.floor(days / YEAR), m = Math.round((days - y * YEAR) / 30.44);
+  if (m === 12) { y++; m = 0; }
+  return m ? `${y} years, ${m} month${m > 1 ? "s" : ""}` : `${y} years`;
+}
+const nowDays = () => (Date.now() - EPOCH) / DAY;
+
+const $date = document.getElementById("date"), $rel = document.getElementById("rel"), $census = document.getElementById("census");
+function updateLabels(t, alive, cols) {
+  $date.textContent = dateOf(t);
+  const diff = t - nowDays();
+  $rel.textContent = Math.abs(diff) < 1 ? "(today)" : diff > 0 ? `(${span(diff)} from now)` : `(${span(diff)} ago)`;
+  $census.textContent = `${cols} living ${cols === 1 ? "colony" : "colonies"} · ${Math.round(alive / N * 100)}% of the stone covered`;
+}
+
+const $read = document.getElementById("readout");
+let lastPointer = null;
+function describe(i) {
+  const t = shownT;
+  let g = curG[i];
+  if (g >= 0 && t >= die[g][i] + FADE) g = -1;   // weathered back to bare rock
+  const when = d => (d <= t ? `${shortOf(d)}, ${span(t - d)} before the date shown` : `${shortOf(d)}`);
+  const sw = sp => `<span class="sw" style="background:${rgb(sp.body)}"></span>`;
+  if (g < 0) {
+    // what grows here next?
+    let next = null;
+    for (let k = 0; k < genDone; k++) if (arr[k][i] > t && arr[k][i] !== Infinity) { next = k; break; }
+    $read.innerHTML = next === null
+      ? "Bare stone. Nothing reaches this spot in the sixty years the stone is grown for."
+      : `Bare stone for now. ${sw(SPECIES[spores[who[next][i]].sp])}A ${SPECIES[spores[who[next][i]].sp].name} colony (no. ${spores[who[next][i]].id}) reaches it on ${shortOf(arr[next][i])}.`;
+    return;
+  }
+  const spo = spores[who[g][i]], sp = SPECIES[spo.sp];
+  const a = arr[g][i], d = die[g][i];
+  const gen = g === 0 ? "first" : ["second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"][g - 1];
+  const from = spo.t < 0 ? `its spore landed ${span(-spo.t)} before the stone was seeded` : `its spore landed on ${shortOf(spo.t)}`;
+  if (t < d) {
+    $read.innerHTML = `${sw(sp)}<b>${cap(sp.name)} colony no. ${spo.id}</b>, ${gen} generation. It reached this spot on ${when(a)}. It will die back here around ${shortOf(d)}. (${cap(from)}.)`;
+  } else {
+    $read.innerHTML = `${sw(sp)}Dead crust of ${sp.name} colony no. ${spo.id}, which died back here on ${when(d)} and is weathering away to bare rock.`;
+  }
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+function pointer(e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H);
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  lastPointer = { i: y * W + x };
+  describe(lastPointer.i);
+}
+canvas.addEventListener("pointermove", pointer);
+canvas.addEventListener("pointerdown", pointer);
+
+// legend
+document.getElementById("legend").innerHTML = SPECIES.map(s => `<li><span class="sw" style="background:${rgb(s.body)}"></span>${s.name} · lives ~${s.life} yrs</li>`).join("");
+
+// ---------- controls ----------
+const $t = document.getElementById("t"), $now = document.getElementById("now"), $play = document.getElementById("play");
+let followNow = true, playing = false, pending = false;
+function show(t) {
+  $t.value = Math.round(t);
+  if (pending) { pendingT = t; return; }
+  pending = true; pendingT = t;
+  requestAnimationFrame(() => { pending = false; render(pendingT); });
+}
+let pendingT = 0;
+$t.addEventListener("input", () => { followNow = false; stopPlay(); show(+$t.value); });
+$now.addEventListener("click", () => { followNow = true; stopPlay(); show(Math.min(nowDays(), TMAX)); });
+let playT = 0, lastFrame = 0, raf = 0;
+function stopPlay() { playing = false; $play.setAttribute("aria-pressed", "false"); cancelAnimationFrame(raf); }
+$play.addEventListener("click", () => {
+  if (playing) return stopPlay();
+  playing = true; followNow = false; $play.setAttribute("aria-pressed", "true");
+  playT = +$t.value >= TMAX - 10 ? 0 : +$t.value; lastFrame = performance.now();
+  const step = now => {
+    if (!playing) return;
+    playT += (now - lastFrame) / 1000 * 180;   // half a year per second
+    lastFrame = now;
+    if (playT >= TMAX) { playT = TMAX; stopPlay(); }
+    $t.value = Math.round(playT); render(playT);
+    if (playing) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+});
+setInterval(() => { if (followNow && !playing) show(Math.min(nowDays(), TMAX)); }, 10 * 60 * 1000);
+
+// ---------- grow, one generation at a time, drawing as we go ----------
+const $loading = document.getElementById("loading");
+function next() {
+  growGeneration(genDone);
+  genDone++;
+  if (followNow) show(Math.min(Math.max(nowDays(), 0), TMAX)); else show(+$t.value);
+  if (genDone < GENS) { $loading.textContent = `growing the stone… ${Math.round(genDone / GENS * 100)}%`; setTimeout(next, 0); }
+  else $loading.classList.add("done");
+}
+$t.value = Math.round(Math.min(Math.max(nowDays(), 0), TMAX));
+setTimeout(next, 30);
+})();
+</script>
+</body>
+</html>
